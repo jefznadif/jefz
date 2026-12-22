@@ -104,18 +104,39 @@ function buildMsg(m) {
   return row;
 }
 
-// ===== LONG PRESS =====
+// ===== TAHAN UNTUK PILIH =====
+const HOLD_MS = 420;
 function initLongPress(row, m) {
-  const bubble = row.querySelector('.bubble'); if (!bubble) return;
-  let timer = null, moved = false, sx = 0, sy = 0;
-  bubble.addEventListener('touchstart', (e) => {
-    if (e.target.closest('.bubble-action-btn,.vn-play-btn,.vn-waveform') || selectionActive) return;
-    moved = false; sx = e.touches[0].clientX; sy = e.touches[0].clientY;
-    timer = setTimeout(() => { if (!moved && m.id) { if (navigator.vibrate) navigator.vibrate(40); enterSelect(String(m.id)); } }, 500);
+  if (!m.id) return;
+  const id = String(m.id);
+  let timer = null, held = false, sx = 0, sy = 0;
+  if (selectedMsgIds.has(id)) row.classList.add('msg-selected');
+
+  const select = () => {
+    clearTimeout(timer); held = true;
+    if (selectedMsgIds.has(id)) return;
+    if (navigator.vibrate) navigator.vibrate(35);
+    enterSelect(id);
+  };
+  row.addEventListener('touchstart', (e) => {
+    held = false; clearTimeout(timer);
+    if (selectionActive || e.touches.length > 1 || e.target.closest('.bubble-action-btn') || !e.target.closest('.bubble')) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    timer = setTimeout(select, HOLD_MS);
   }, { passive: true });
-  bubble.addEventListener('touchmove', (e) => { if (Math.abs(e.touches[0].clientX-sx)>8||Math.abs(e.touches[0].clientY-sy)>8){moved=true;clearTimeout(timer);} }, { passive: true });
-  bubble.addEventListener('touchend', (e) => { clearTimeout(timer); if (selectionActive&&!moved&&m.id){e.stopPropagation();toggleSelect(String(m.id));}moved=false; });
-  bubble.addEventListener('touchcancel', () => { clearTimeout(timer); moved=false; });
+  row.addEventListener('touchmove', (e) => {
+    if (Math.abs(e.touches[0].clientX - sx) > 10 || Math.abs(e.touches[0].clientY - sy) > 10) clearTimeout(timer);
+  }, { passive: true });
+  // Lepas jari setelah hold TIDAK boleh membatalkan pilihan
+  row.addEventListener('touchend', (e) => { clearTimeout(timer); if (held && e.cancelable) e.preventDefault(); held = false; });
+  row.addEventListener('touchcancel', () => { clearTimeout(timer); held = false; });
+  row.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!selectionActive) select(); });
+  // Saat mode pilih: ketuk di mana saja pada baris = pilih / batal
+  row.addEventListener('click', (e) => {
+    if (!selectionActive) return;
+    e.preventDefault(); e.stopPropagation();
+    toggleSelect(id);
+  }, true);
 }
 
 // ===== SWIPE REPLY =====
@@ -401,21 +422,26 @@ function toggleSelect(id){if(!selectionActive)return;if(selectedMsgIds.has(id))r
 function addSel(id){selectedMsgIds.add(id);const r=document.querySelector('[data-msg-id="'+id+'"]');if(r)r.classList.add('msg-selected');}
 function remSel(id){selectedMsgIds.delete(id);const r=document.querySelector('[data-msg-id="'+id+'"]');if(r)r.classList.remove('msg-selected');}
 function allOwn(){for(const id of selectedMsgIds){const r=document.querySelector('[data-msg-id="'+id+'"]');if(!r||!r.classList.contains('mine'))return false;}return true;}
+const SEL_ICON = (d) => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
 function renderSelBar(){
   let bar=document.getElementById('selectionBar');
   if(!bar){bar=document.createElement('div');bar.id='selectionBar';bar.className='selection-bar';document.querySelector('.topbar').appendChild(bar);}
   const canDel=(currentAccount&&currentAccount.role==='admin')||allOwn();
-  bar.innerHTML='<button class="sel-cancel-btn" onclick="exitSelect()">✕ Batal</button><span class="sel-label">'+selectedMsgIds.size+' dipilih</span>'+(canDel?'<button class="sel-delete-btn" onclick="delSelected()">🗑 Hapus</button>':'<span style="width:74px"></span>');
+  bar.innerHTML='<button type="button" class="sel-cancel-btn" aria-label="Batal" onclick="exitSelect()">'+SEL_ICON('M6 6l12 12M18 6L6 18')+'</button>'
+    +'<span class="sel-label">'+selectedMsgIds.size+' dipilih</span>'
+    +(canDel?'<button type="button" class="sel-delete-btn" onclick="delSelected()">'+SEL_ICON('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13')+'<span>Hapus</span></button>':'');
   bar.style.display='flex';
+  document.getElementById('chatList').classList.add('selecting');
 }
-function exitSelect(){selectionActive=false;selectedMsgIds.clear();document.querySelectorAll('.msg-selected').forEach(e=>e.classList.remove('msg-selected'));const b=document.getElementById('selectionBar');if(b)b.style.display='none';}
+function exitSelect(){selectionActive=false;selectedMsgIds.clear();document.querySelectorAll('.msg-selected').forEach(e=>e.classList.remove('msg-selected'));const b=document.getElementById('selectionBar');if(b)b.style.display='none';document.getElementById('chatList')?.classList.remove('selecting');}
 function exitSelectionMode(){exitSelect();}
 async function delSelected(){
   if(!selectedMsgIds.size)return;
   const ids=Array.from(selectedMsgIds);
   const ok=await showConfirm('Hapus '+(ids.length===1?'pesan ini':ids.length+' pesan')+'?',{icon:'🗑',title:'Hapus Pesan',okText:'Hapus',cancelText:'Batal'});
   if(!ok)return; exitSelect();
-  await sb.from('chat_messages').delete().in('id',ids);
+  const{error}=await sb.from('chat_messages').delete().in('id',ids);
+  if(error){toast('Gagal menghapus',false);return;}
   ids.forEach(id=>{const e=document.querySelector('[data-msg-id="'+id+'"]');if(e)e.remove();seenMsgIds.delete(String(id));});
   toast(ids.length===1?'Pesan dihapus':ids.length+' pesan dihapus');
 }

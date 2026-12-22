@@ -59,11 +59,10 @@ function showPushBar() {
   if (document.getElementById('pushBar')) return;
   const bar = document.createElement('div');
   bar.id = 'pushBar';
-  bar.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:500;display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:16px;background:var(--bubble-their);border:1px solid var(--bubble-bt);color:var(--text);backdrop-filter:blur(16px);font-size:13px;';
-  bar.innerHTML = (localStorage.getItem('adminPushKey') ? '<span style="flex:1">Notifikasi HP belum aktif</span>'
-    : '<input id="pushKey" type="password" placeholder="Kunci admin" style="flex:1;min-width:0;padding:8px;border-radius:10px;border:1px solid var(--separator);background:transparent;color:inherit">')
-    + '<button type="button" id="pushOn" style="padding:8px 12px;border:0;border-radius:10px;background:var(--accent);color:#fff">Aktifkan</button>'
-    + '<button type="button" id="pushLater" style="border:0;background:none;color:inherit">✕</button>';
+  bar.innerHTML = (localStorage.getItem('adminPushKey') ? '<span class="push-text">Notifikasi HP belum aktif</span>'
+    : '<input id="pushKey" type="password" placeholder="Kunci admin">')
+    + '<button type="button" id="pushOn">Aktifkan</button>'
+    + '<button type="button" id="pushLater">✕</button>';
   document.body.appendChild(bar);
   document.getElementById('pushOn').onclick = enablePush;
   document.getElementById('pushLater').onclick = () => bar.remove();
@@ -72,6 +71,7 @@ function showPushBar() {
 // Dipanggil saat dashboard terbuka
 async function initAdminPush() {
   if (!currentAccount || currentAccount.role !== 'admin') return;
+  document.body.classList.add('is-admin');
   if (pushSupported() && Notification.permission === 'granted' && localStorage.getItem('adminPushKey')) await enablePush();
   if (!pushActive) showPushBar();
 }

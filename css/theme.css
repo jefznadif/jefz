@@ -154,3 +154,36 @@ svg.ic{width:20px;height:20px;flex:none;fill:none!important;stroke:currentColor!
 .device-status-popup.show{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}
 .device-status-popup b{display:block;font-size:11px;color:var(--text3);font-weight:600;margin-bottom:2px}
 .device-status-popup i{display:block;font-style:normal;color:var(--text3);font-size:10px;margin-top:3px}
+
+/* ===== MODE PILIH PESAN ===== */
+.topbar .selection-bar{inset:0;border-radius:inherit;padding:0 8px;gap:12px;justify-content:flex-start;
+  background:hsl(var(--h) 40% 10%/.96);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--glass-highlight)}
+.selection-bar .sel-label{flex:1;color:var(--text);font-size:16px;font-weight:700;letter-spacing:-.02em}
+.selection-bar :is(.sel-cancel-btn,.sel-delete-btn){height:40px;min-width:40px;display:flex;align-items:center;justify-content:center;gap:6px;
+  border-radius:999px;border:1px solid var(--glass-border);background:rgba(255,255,255,.08);color:var(--text);padding:0;font-size:14px;font-weight:600}
+.selection-bar .sel-delete-btn{padding:0 16px;background:rgba(255,59,48,.2);border-color:rgba(255,59,48,.55);color:#ff6b61}
+.msg-row{transition:padding .2s var(--ease),background-color .2s var(--ease);border-radius:18px}
+.chat-list.selecting .msg-row{position:relative;padding-left:34px;cursor:pointer}
+.chat-list.selecting .msg-row::before{content:'';position:absolute;left:6px;top:50%;translate:0 -50%;width:20px;height:20px;box-sizing:border-box;
+  border-radius:50%;border:1.5px solid var(--glass-border)}
+.chat-list.selecting .msg-row.msg-selected{background:hsl(var(--h) 85% 58%/.16)}
+.chat-list.selecting .msg-row.msg-selected::before{content:'✓';background:var(--accent);border-color:var(--accent);color:#06120a;font:700 13px/19px system-ui;text-align:center}
+.msg-row.msg-selected .bubble{outline:1.5px solid var(--accent);box-shadow:0 0 0 4px var(--accent-glow)}
+.chat-list.selecting :is(.bubble-action-btn){visibility:hidden}
+.chat-list.selecting :is(video,.vn-wrap){pointer-events:none}
+
+/* ===== NOTIFIKASI ADMIN DI ATAS ===== */
+body.is-admin .toast,#pushBar{top:calc(74px + env(safe-area-inset-top,0px));bottom:auto;
+  background:hsl(var(--h,140) 40% 10%/.94);border:1px solid var(--glass-border);color:var(--text);
+  backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--glass-highlight)}
+body.is-admin .toast{width:max-content;max-width:calc(100vw - 24px);white-space:normal;overflow-wrap:anywhere;border-radius:24px;
+  padding:12px 18px;transform:translateX(-50%) translateY(-16px)}
+body.is-admin .toast.show{transform:translateX(-50%) translateY(0)}
+body.is-admin .toast.ok{border-color:var(--accent)}
+body.is-admin .toast.err{border-color:#ff3b30}
+#pushBar{position:fixed;left:10px;right:10px;z-index:500;display:flex;gap:8px;align-items:center;padding:8px;border-radius:999px;font-size:13px}
+#pushBar .push-text{flex:1;padding-left:10px}
+#pushBar input{flex:1;min-width:0;height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--glass-border);background:rgba(0,0,0,.34);color:var(--text)}
+#pushOn{height:40px;padding:0 16px;border:0;border-radius:999px;background:var(--accent);color:#06120a;font-weight:700}
+#pushLater{width:40px;height:40px;border:0;border-radius:50%;background:rgba(255,255,255,.08);color:var(--text)}
+body:has(#pushBar) .toast{top:calc(138px + env(safe-area-inset-top,0px))!important}
