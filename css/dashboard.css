@@ -44,7 +44,10 @@ input, textarea, .read-body, .edit-body-field, .edit-title-field {
   --chat-bg:      transparent;
   --nav-h:        68px;
   --topbar-h:     62px;
-  --blur:         blur(20px) saturate(180%);
+  --blur:         blur(26px) saturate(200%) contrast(104%);
+  /* "Liquid glass": garis cahaya tipis di atas + bayangan halus di bawah,
+     biar permukaan kaca kerasa melengkung/refract kaya kaca asli. */
+  --glass-highlight: inset 0 1px 0 rgba(255,255,255,0.55), inset 0 -1px 0 rgba(255,255,255,0.08);
 }
 
 body.dark {
@@ -65,6 +68,7 @@ body.dark {
   --topbar-bg:    rgba(10,10,16,0.88);
   --input-bg:     rgba(44,44,50,0.9);
   --chat-bg:      transparent;
+  --glass-highlight: inset 0 1px 0 rgba(255,255,255,0.12), inset 0 -1px 0 rgba(0,0,0,0.35);
 }
 
 body {
@@ -88,7 +92,26 @@ body {
   transition:background 0.4s;
 }
 #globalBg.dark { background:#05050a; }
-.g-orb { position:absolute; border-radius:50%; will-change:transform,opacity; }
+.g-orb {
+  position:absolute; border-radius:50%;
+  transform:translate(-50%,-50%) scale(1);
+  opacity:var(--op, 0.45);
+  animation-name:orbFloat; animation-timing-function:ease-in-out; animation-iteration-count:infinite;
+  will-change:transform,opacity;
+}
+/* Animasi orb murni CSS (jalan di compositor thread), bukan loop JS per-frame
+   seperti sebelumnya — itu yang bikin halaman kerasa nyendat, karena dulu
+   posisi orb ditulis ulang lewat JS 60x/detik (termasuk left/top yang memicu
+   reflow), bukan cuma transform/opacity. */
+@keyframes orbFloat {
+  0%   { transform:translate(-50%,-50%) scale(1); opacity:var(--opLow,0.2); }
+  25%  { transform:translate(calc(-50% + var(--dx1,0)),calc(-50% + var(--dy1,0))) scale(var(--s1,1.08)); opacity:var(--op,0.45); }
+  50%  { transform:translate(calc(-50% + var(--dx2,0)),calc(-50% + var(--dy2,0))) scale(var(--s2,0.92));  opacity:var(--opLow,0.2); }
+  75%  { transform:translate(calc(-50% + var(--dx3,0)),calc(-50% + var(--dy3,0))) scale(var(--s3,1.05)); opacity:var(--op,0.45); }
+  100% { transform:translate(-50%,-50%) scale(1); opacity:var(--opLow,0.2); }
+}
+body.orb-paused .g-orb { animation-play-state:paused; }
+@media (prefers-reduced-motion: reduce) { .g-orb { animation:none; } }
 
 /* ===== TOPBAR ===== */
 .topbar {
@@ -98,6 +121,7 @@ body {
   border-bottom:1px solid var(--separator);
   backdrop-filter:var(--blur);
   -webkit-backdrop-filter:var(--blur);
+  box-shadow:var(--glass-highlight);
   display:flex; align-items:center; justify-content:space-between;
   padding:0 16px; transition:background 0.3s; overflow:visible;
 }
@@ -199,6 +223,7 @@ body {
   padding:8px 10px; background:var(--topbar-bg);
   border-top:1px solid var(--separator);
   backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur);
+  box-shadow:var(--glass-highlight);
   transition:background 0.3s; position:relative;
 }
 .emoji-trigger {
@@ -439,7 +464,7 @@ body.dark .reply-preview { background:rgba(255,255,255,0.08); }
   background:var(--bg2); border-radius:16px; overflow:visible;
   border:1px solid var(--glass-border);
   backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur);
-  box-shadow:0 2px 14px rgba(0,0,0,0.06);
+  box-shadow:0 2px 14px rgba(0,0,0,0.06), var(--glass-highlight);
   transition:box-shadow 0.18s, transform 0.15s, outline 0.15s; contain:layout;
 }
 .note-card:active { transform:scale(0.987); }
@@ -495,11 +520,21 @@ body.dark .reply-preview { background:rgba(255,255,255,0.08); }
 .notes-selection-bar.show { display:flex; }
 
 /* ===== FAB ===== */
-.notes-fab-wrap, .gallery-fab-wrap { position:fixed; bottom:calc(var(--nav-h) + 18px); right:20px; z-index:150; }
+/* FAB sekarang dipindah jadi anak langsung #dashPage (lihat dashboard.html),
+   bukan lagi anak dari panel tab yang di-scroll. Sebelumnya FAB ini ikut
+   konten ter-scroll karena induknya (#tabGallery) punya "contain:layout",
+   dan contain:layout bikin elemen jadi containing-block baru buat anak yang
+   position:fixed — jadi "fixed"-nya FAB itu relatif ke panel yang scroll,
+   bukan ke layar. Visibility-nya diatur lewat JS (activateTab) di
+   dashboard.js, bukan otomatis ikut .tab{display:none} lagi. */
+.notes-fab-wrap, .gallery-fab-wrap {
+  display:none; position:fixed; bottom:calc(var(--nav-h) + 18px); right:20px; z-index:150;
+}
 .fab-btn {
   width:52px; height:52px; border-radius:50%; border:none;
-  background:var(--accent); color:white; font-size:26px; font-weight:300;
-  cursor:pointer; box-shadow:0 4px 20px var(--accent-glow);
+  background:linear-gradient(160deg, rgba(255,255,255,0.35), rgba(255,255,255,0) 55%), var(--accent);
+  color:white; font-size:26px; font-weight:300;
+  cursor:pointer; box-shadow:0 4px 20px var(--accent-glow), var(--glass-highlight);
   display:flex; align-items:center; justify-content:center; transition:all 0.2s;
 }
 .fab-btn:hover { transform:scale(1.08); }
@@ -570,6 +605,7 @@ body.dark .reply-preview { background:rgba(255,255,255,0.08); }
   height:var(--nav-h); z-index:100;
   background:var(--nav-bg); border-top:1px solid var(--separator);
   backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur);
+  box-shadow:var(--glass-highlight);
   display:flex; align-items:center;
   padding-bottom:env(safe-area-inset-bottom,0);
   transition:background 0.3s;
@@ -606,7 +642,7 @@ body.dark .reply-preview { background:rgba(255,255,255,0.08); }
   border-radius:20px 20px 0 0; width:100%; max-width:100%;
   max-height:90vh; display:flex; flex-direction:column;
   overflow:hidden; animation:slideUp 0.28s cubic-bezier(0.34,1.15,0.64,1);
-  box-shadow:0 -4px 40px rgba(0,0,0,0.16);
+  box-shadow:0 -4px 40px rgba(0,0,0,0.16), var(--glass-highlight);
   border:1px solid var(--separator); border-bottom:none;
 }
 @media (min-width:520px) {
@@ -815,71 +851,39 @@ body.dark .reply-preview { background:rgba(255,255,255,0.08); }
 ::-webkit-scrollbar { width:3px; }
 ::-webkit-scrollbar-track { background:transparent; }
 ::-webkit-scrollbar-thumb { background:var(--text3); border-radius:4px; }
-/* ===== TAMBAHKAN KE PALING BAWAH dashboard.css ===== */
-
-/* Typing topbar */
-.topbar-online.typing { color: var(--accent); font-style: italic; }
-.topbar-online.typing .topbar-online-dot { background: var(--accent); animation: typingPulse 1s ease infinite; }
-@keyframes typingPulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.7)} }
-
-/* Typing dots (dipakai di typing bubble) */
-.typing-dots { display:flex; align-items:center; gap:3px; }
-.typing-dots span { width:6px; height:6px; border-radius:50%; background:var(--text3); animation:typingDot 1.2s ease infinite; }
-.typing-dots span:nth-child(1){animation-delay:0s}
-.typing-dots span:nth-child(2){animation-delay:0.2s}
-.typing-dots span:nth-child(3){animation-delay:0.4s}
-@keyframes typingDot { 0%,60%,100%{transform:translateY(0);opacity:0.4} 30%{transform:translateY(-5px);opacity:1} }
-
-/* Status icons warna */
-.msg-status-icons svg { width:14px; height:14px; }
-.status-pending  { stroke: var(--text3); }
-.status-sent     { stroke: var(--text3); }
-.status-delivered{ stroke: var(--text3); }
-.status-read     { stroke: #34c759; }
-/* ===== TAMBAHKAN KE PALING BAWAH dashboard.css ===== */
-
-/* Monitor controls di topbar */
-.monitor-btn {
-  font-size: 18px;
-  padding: 4px 2px;
-  transition: all 0.18s;
-  line-height: 1;
-}
-.monitor-btn:active { transform: scale(0.88); }
-
-/* Monitor view (floating video) */
-#monitorView {
-  animation: monitorIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-@keyframes monitorIn {
-  from { opacity: 0; transform: scale(0.8) translateY(20px); }
-  to   { opacity: 1; transform: scale(1)   translateY(0);    }
-}
-
 /* ================================================================
-   TAMBAHKAN KE PALING BAWAH dashboard.css
    Voice Note + Monitor + Status icons + Typing
+   (sebelumnya blok-blok di bawah ini ke-copy 2-3x di file yang lama —
+   "msg-status-icons", "topbar-online.typing", "typing-dots", "monitor-btn"
+   dan @keyframes lbFadeIn/lbCardIn/monitorIn semua dobel/triple.
+   Sekarang disatukan jadi satu definisi masing-masing biar file lebih
+   ringkas dan tidak ada aturan yang saling timpa tanpa sengaja.)
    ================================================================ */
-
-/* ===== STATUS ICONS ===== */
-.msg-status-icons svg { width:14px; height:14px; }
-.status-pending  { stroke: var(--text3); }
-.status-sent     { stroke: var(--text3); }
-.status-delivered{ stroke: var(--text3); }
-.status-read     { stroke: #34c759; }
 
 /* ===== TYPING TOPBAR ===== */
 .topbar-online.typing { color: var(--accent); font-style: italic; }
 .topbar-online.typing .topbar-online-dot { background: var(--accent); animation: typingPulse 1s ease infinite; }
 @keyframes typingPulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.7)} }
 
-/* ===== TYPING DOTS ===== */
+/* ===== TYPING DOTS (dipakai di typing bubble) ===== */
 .typing-dots { display:flex; align-items:center; gap:3px; }
 .typing-dots span { width:6px; height:6px; border-radius:50%; background:var(--text3); animation:typingDot 1.2s ease infinite; }
 .typing-dots span:nth-child(1){animation-delay:0s}
 .typing-dots span:nth-child(2){animation-delay:0.2s}
 .typing-dots span:nth-child(3){animation-delay:0.4s}
 @keyframes typingDot { 0%,60%,100%{transform:translateY(0);opacity:0.4} 30%{transform:translateY(-5px);opacity:1} }
+
+/* ===== MONITOR CONTROLS ===== */
+.monitor-btn { font-size:18px; padding:4px 2px; transition:all 0.18s; line-height:1; }
+.monitor-btn:active { transform:scale(0.88); }
+
+/* ===== MONITOR FLOATING (id asli yang dipakai monitor.js adalah
+   #monitorFloating — "#monitorView" di versi lama adalah id yang sudah
+   tidak dipakai lagi, jadi dihapus) ===== */
+#monitorFloating { animation:monitorIn 0.3s cubic-bezier(0.34,1.56,0.64,1); }
+@keyframes monitorIn { from{opacity:0;transform:scale(0.8) translateY(20px)} to{opacity:1;transform:scale(1) translateY(0)} }
+@keyframes overlayOut { from{opacity:1} to{opacity:0} }
+@keyframes livePulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
 
 /* ===== VOICE NOTE OVERLAY ===== */
 .vn-overlay {
@@ -946,17 +950,3 @@ body.dark .reply-preview { background:rgba(255,255,255,0.08); }
   font-size:11px;color:var(--text3);font-weight:600;
   min-width:28px;text-align:right;flex-shrink:0;
 }
-
-/* ===== MONITOR CONTROLS ===== */
-.monitor-btn { font-size:18px;padding:4px 2px;transition:all 0.18s;line-height:1; }
-.monitor-btn:active { transform:scale(0.88); }
-
-/* ===== MONITOR FLOATING ===== */
-#monitorFloating { animation:monitorIn 0.3s cubic-bezier(0.34,1.56,0.64,1); }
-@keyframes monitorIn { from{opacity:0;transform:scale(0.8) translateY(20px)} to{opacity:1;transform:scale(1) translateY(0)} }
-
-/* ===== LIGHTBOX ANIMATIONS (jika belum ada) ===== */
-@keyframes lbFadeIn  { from{opacity:0} to{opacity:1} }
-@keyframes lbCardIn  { from{opacity:0;transform:scale(0.92) translateY(10px)} to{opacity:1;transform:scale(1) translateY(0)} }
-@keyframes overlayOut{ from{opacity:1} to{opacity:0} }
-@keyframes livePulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }

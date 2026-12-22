@@ -78,24 +78,28 @@
       <div class="countdown-value" id="countdown">—</div>
     </div>
     <div id="notesList" class="notes-list"></div>
-    <div class="notes-fab-wrap">
-      <button class="fab-btn" onclick="openNoteModal()" id="fabAddNote">+</button>
-    </div>
   </div>
 
   <!-- GALLERY TAB -->
   <div id="tabGallery" class="tab">
     <div id="galleryGrid" class="gallery-grid"></div>
-    <div class="gallery-fab-wrap">
-      <label class="fab-btn fab-upload-label" title="Upload">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="22" height="22">
-          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
-          <polyline points="17 8 12 3 7 8"/>
-          <line x1="12" y1="3" x2="12" y2="15"/>
-        </svg>
-        <input type="file" id="fileUpload" accept="image/*,video/*" style="display:none" onchange="triggerUploadConfirm(this)"/>
-      </label>
-    </div>
+  </div>
+
+  <!-- FAB: sengaja DILUAR #tabNotes / #tabGallery (bukan anak panel yang
+       di-scroll), supaya posisi fixed-nya tidak ikut ke-scroll. Tampil/sembunyi
+       diatur lewat JS (activateTab di dashboard.js), bukan lewat CSS .tab. -->
+  <div class="notes-fab-wrap" id="notesFabWrap">
+    <button class="fab-btn" onclick="openNoteModal()" id="fabAddNote">+</button>
+  </div>
+  <div class="gallery-fab-wrap" id="galleryFabWrap">
+    <label class="fab-btn fab-upload-label" title="Upload">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="22" height="22">
+        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+      <input type="file" id="fileUpload" accept="image/*,video/*" style="display:none" onchange="triggerUploadConfirm(this)"/>
+    </label>
   </div>
 
   <!-- BOTTOM NAV -->

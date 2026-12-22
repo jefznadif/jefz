@@ -62,43 +62,52 @@ function fmtBytes(bytes) {
 }
 
 // ========== ANIMATED BACKGROUND ==========
+// Dulu ini loop requestAnimationFrame yang nulis ulang left/top/transform/opacity
+// 8 elemen, 60x per detik — nulis "left"/"top" itu memicu reflow (layout), bukan cuma
+// compositing, jadi ini salah satu penyebab utama halaman kerasa "nyendat".
+// Sekarang posisi orb cuma di-set SEKALI (inline left/top), lalu geraknya
+// 100% lewat CSS @keyframes (cuma transform+opacity → jalan di compositor
+// thread, tidak membebani main thread JS sama sekali).
 (function initOrbBg() {
   const bg = document.getElementById('globalBg');
   if (!bg) return;
   const ORB_PALETTES = [
     ['#ff6eb4','#ff3cac'],['#60aaff','#007aff'],['#34d399','#06b6d4'],
     ['#fbbf24','#f97316'],['#c084fc','#8b5cf6'],['#fb7185','#f43f5e'],
-    ['#86efac','#22c55e'],['#67e8f9','#38bdf8'],
   ];
-  const NUM_ORBS = 8, orbs = [];
+  const NUM_ORBS = 6;
+  const frag = document.createDocumentFragment();
   for (let i = 0; i < NUM_ORBS; i++) {
     const el = document.createElement('div');
-    el.className = 'g-orb'; bg.appendChild(el);
+    el.className = 'g-orb';
     const palette = ORB_PALETTES[i % ORB_PALETTES.length];
-    const size = 160 + Math.random() * 220, blur = size * 0.28;
-    el.style.cssText = ['width:'+size+'px','height:'+size+'px','filter:blur('+blur+'px)','background:radial-gradient(circle at 40% 40%,'+palette[0]+','+palette[1]+')','will-change:transform,opacity'].join(';');
-    const startX = Math.random()*100, startY = Math.random()*100, baseOpacity = 0.38+Math.random()*0.28;
-    orbs.push({ el, x:startX, y:startY, vx:(Math.random()-0.5)*0.16, vy:(Math.random()-0.5)*0.16, scaleBase:1, scaleAmp:0.10+Math.random()*0.12, scaleFreq:0.0012+Math.random()*0.0010, opBase:baseOpacity, opAmp:0.08+Math.random()*0.10, opFreq:0.0010+Math.random()*0.0008, phase:Math.random()*Math.PI*2 });
+    const size = 170 + Math.random() * 220, blur = size * 0.28;
+    const startX = Math.random() * 100, startY = Math.random() * 100;
+    const dur = 26 + Math.random() * 22, delay = -Math.random() * dur; // delay negatif: tiap orb mulai di titik acak di animasinya, tidak serempak
+    const dx1 = ((Math.random()-0.5)*26).toFixed(2), dy1 = ((Math.random()-0.5)*26).toFixed(2);
+    const dx2 = ((Math.random()-0.5)*26).toFixed(2), dy2 = ((Math.random()-0.5)*26).toFixed(2);
+    const dx3 = ((Math.random()-0.5)*26).toFixed(2), dy3 = ((Math.random()-0.5)*26).toFixed(2);
+    const s1 = (1.0 + Math.random()*0.18).toFixed(3), s2 = (0.86 + Math.random()*0.12).toFixed(3), s3 = (0.98 + Math.random()*0.16).toFixed(3);
+    const baseOp = 0.38 + Math.random()*0.28, lowOp = Math.max(0.12, baseOp - 0.22);
+    el.style.cssText = [
+      'left:'+startX+'vw', 'top:'+startY+'vh',
+      'width:'+size+'px', 'height:'+size+'px',
+      'filter:blur('+blur+'px)',
+      'background:radial-gradient(circle at 40% 40%,'+palette[0]+','+palette[1]+')',
+      '--dx1:'+dx1+'vw', '--dy1:'+dy1+'vh', '--dx2:'+dx2+'vw', '--dy2:'+dy2+'vh', '--dx3:'+dx3+'vw', '--dy3:'+dy3+'vh',
+      '--s1:'+s1, '--s2:'+s2, '--s3:'+s3,
+      '--op:'+baseOp.toFixed(2), '--opLow:'+lowOp.toFixed(2),
+      'animation-duration:'+dur.toFixed(2)+'s', 'animation-delay:'+delay.toFixed(2)+'s'
+    ].join(';');
+    frag.appendChild(el);
   }
-  let lastTime = performance.now();
-  function tick(now) {
-    const dt = Math.min(now - lastTime, 50); lastTime = now;
-    for (const orb of orbs) {
-      orb.x += orb.vx*dt*0.016; orb.y += orb.vy*dt*0.016;
-      if (orb.x < -5)  { orb.x=-5;   orb.vx= Math.abs(orb.vx)*(0.7+Math.random()*0.3); }
-      if (orb.x > 105) { orb.x=105;  orb.vx=-Math.abs(orb.vx)*(0.7+Math.random()*0.3); }
-      if (orb.y < -5)  { orb.y=-5;   orb.vy= Math.abs(orb.vy)*(0.7+Math.random()*0.3); }
-      if (orb.y > 105) { orb.y=105;  orb.vy=-Math.abs(orb.vy)*(0.7+Math.random()*0.3); }
-      if (Math.random()<0.005) { orb.vx+=(Math.random()-0.5)*0.04; orb.vy+=(Math.random()-0.5)*0.04; const spd=Math.hypot(orb.vx,orb.vy); if(spd>0.20){orb.vx*=0.20/spd;orb.vy*=0.20/spd;} }
-      const t = now*orb.scaleFreq+orb.phase;
-      orb.el.style.left      = orb.x + 'vw';
-      orb.el.style.top       = orb.y + 'vh';
-      orb.el.style.transform = 'translate(-50%,-50%) scale('+(orb.scaleBase+Math.sin(t)*orb.scaleAmp)+')';
-      orb.el.style.opacity   = Math.max(0.12, Math.min(0.75, orb.opBase+Math.sin(now*orb.opFreq+orb.phase+1)*orb.opAmp));
-    }
-    requestAnimationFrame(tick);
-  }
-  requestAnimationFrame(tick);
+  bg.appendChild(frag);
+
+  // Pause animasi pas tab/app tidak terlihat, biar hemat baterai & CPU.
+  document.body.classList.toggle('orb-paused', document.hidden);
+  document.addEventListener('visibilitychange', () => {
+    document.body.classList.toggle('orb-paused', document.hidden);
+  });
 })();
 
 // ========== THEME ==========
@@ -156,9 +165,6 @@ function showDash() {
   avatarEl.textContent   = currentAccount.name.charAt(0).toUpperCase();
   avatarEl.style.background = currentAccount.color;
   document.getElementById('topbarUser').textContent = currentAccount.displayName + (currentAccount.role === 'admin' ? ' 👑' : ' 👤');
-
-  const galleryFab = document.querySelector('.gallery-fab-wrap');
-  if (galleryFab) galleryFab.style.display = currentAccount.role === 'admin' ? 'block' : 'none';
 
   applyTheme();
 
@@ -221,6 +227,15 @@ function activateTab(name) {
   });
   document.getElementById('tab'+name).classList.add('active-tab');
   document.getElementById('topbarTitle').textContent = TAB_TITLES[name] || name;
+  // FAB dipindah keluar dari panel tab (lihat dashboard.html), jadi
+  // visibility-nya diatur manual di sini, bukan otomatis lewat .tab{display:none}.
+  // Upload di Gallery tetap khusus admin (perilaku lama, dipertahankan di sini
+  // supaya tombolnya juga tidak nongol dulu buat akun user sebelum diklik).
+  const isAdmin = currentAccount && currentAccount.role === 'admin';
+  const nFab = document.getElementById('notesFabWrap');
+  const gFab = document.getElementById('galleryFabWrap');
+  if (nFab) nFab.style.display = (name === 'Notes')   ? 'flex' : 'none';
+  if (gFab) gFab.style.display = (name === 'Gallery' && isAdmin) ? 'flex' : 'none';
   if (name === 'Notes') startCountdown(); else stopCountdown();
   if (name === 'Chat'    && typeof initChat     === 'function') initChat();
   if (name === 'Notes'   && !notesLoaded) loadNotes();
