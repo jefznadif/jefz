@@ -167,6 +167,7 @@ function showDash() {
   document.getElementById('topbarUser').textContent = currentAccount.displayName + (currentAccount.role === 'admin' ? ' 👑' : ' 👤');
 
   applyTheme();
+  document.body.classList.toggle('is-admin', currentAccount.role === 'admin');
 
   // Kirim status online SEKARANG, jangan menunggu tab Chat dibuka atau di-refresh.
   if (typeof startPresence === 'function') startPresence();
