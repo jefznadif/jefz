@@ -330,7 +330,7 @@ async function sendMsg() {
 
   sending=true; inp.value=''; inp.style.height=''; updateSendMicBtn(); inp.focus();
 
-  if (selfTyping) { selfTyping=false; clearTimeout(typingTimer); rpc('update_typing',{p_username:currentAccount.name,p_is_typing:false}); }
+  stopTyping();
 
   const row={message:msg,user_id:typeof USER_ID!=='undefined'?USER_ID:('u_'+Date.now()),sender_name:currentAccount.name,sender_role:currentAccount.role||'user'};
   if (replyTarget) { row.reply_to_id=replyTarget.id; row.reply_to_name=replyTarget.sender_name; row.reply_to_text=replyTarget.message; }

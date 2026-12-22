@@ -113,18 +113,7 @@ function fixHeaderOnKeyboard() {
   window.visualViewport.addEventListener('scroll', onVP);
 }
 
-// ===== TYPING =====
-function onChatInput() {
-  if (!currentAccount) return;
-  const inp = document.getElementById('chatInput');
-  autoResize(inp);
-  updateSendMicBtn();
-  if (typeof editingMsgId !== 'undefined' && editingMsgId) return;
-  if (!selfTyping) { selfTyping = true; rpc('update_typing', { p_username: currentAccount.name, p_is_typing: true }); }
-  clearTimeout(typingTimer);
-  typingTimer = setTimeout(() => { selfTyping = false; rpc('update_typing', { p_username: currentAccount.name, p_is_typing: false }); }, 2000);
-}
-
+// ===== TYPING =====  (logika kirim/terima ada di presence.js)
 function setTypingUI(show, name) {
   let el = document.getElementById('typingBubble');
   if (!show) { if (el) el.style.display = 'none'; return; }
@@ -240,96 +229,12 @@ function startPoll() {
   }, 3000);
 }
 
-// ===== PRESENCE =====
-// Ambang waktu: kalau "last_seen" sudah lebih tua dari ini, status is_online/is_typing
-// di DB TIDAK dipercaya mentah-mentah — dianggap basi (device mati mendadak, tab di-kill,
-// koneksi putus, dsb, sehingga beforeunload sempat tidak terkirim).
-const PRESENCE_STALE_MS     = 30000;
-const PRESENCE_HEARTBEAT_MS = 15000;
-let heartbeatTimer   = null;
-let staleCheckTimer  = null;
-let lastPresenceData = null;
+// Presence (online / mengetik / terakhir dilihat) dipindah ke presence.js
 
-async function startPresence() {
-  if (!currentAccount) return;
-  otherUser = currentAccount.name === "Jef'z" ? 'Ndifaa' : "Jef'z";
-  await rpc('update_presence', { p_username: currentAccount.name, p_is_online: true });
-  if (presenceChannel) { try { sb.removeChannel(presenceChannel); } catch (e) {} }
-  presenceChannel = sb.channel('pres_' + Date.now())
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'user_presence', filter: 'username=eq.' + otherUser }, (p) => { if (p.new) { lastPresenceData = p.new; renderPresence(p.new); } })
-    .subscribe();
-  requestAdminNotifPerm();
-  await fetchPresence();
-  if (presenceTimer) clearInterval(presenceTimer);
-  presenceTimer = setInterval(fetchPresence, 5000);
-
-  // Heartbeat: selagi tab ini masih hidup, terus "kabari" bahwa kita online,
-  // supaya last_seen terus segar. Kalau tab mati mendadak, heartbeat ini
-  // otomatis berhenti dan last_seen akan makin basi di mata orang lain.
-  if (heartbeatTimer) clearInterval(heartbeatTimer);
-  heartbeatTimer = setInterval(() => {
-    if (document.visibilityState === 'visible') rpc('update_presence', { p_username: currentAccount.name, p_is_online: true });
-  }, PRESENCE_HEARTBEAT_MS);
-
-  // Cek ulang kesegaran status lawan bicara secara berkala, TANPA menunggu event baru —
-  // supaya begitu melewati ambang basi, tampilan langsung "turun" jadi offline sendiri.
-  if (staleCheckTimer) clearInterval(staleCheckTimer);
-  staleCheckTimer = setInterval(() => { if (lastPresenceData) renderPresence(lastPresenceData); }, 7000);
-
-  window.addEventListener('beforeunload', () => {
-    rpc('update_presence', { p_username: currentAccount.name, p_is_online: false });
-    rpc('update_typing',   { p_username: currentAccount.name, p_is_typing: false });
-  });
-}
-
-async function fetchPresence() {
-  if (!otherUser) return;
-  try { const { data } = await sb.from('user_presence').select('*').eq('username', otherUser).maybeSingle(); if (data) { lastPresenceData = data; renderPresence(data); } } catch (e) {}
-}
-
-function renderPresence(rawData) {
-  const onlineEl = document.getElementById('topbarOnline'); if (!onlineEl || !otherUser) return;
-  onlineEl.classList.add('show');
-  const userEl = document.getElementById('topbarUser'); if (userEl) userEl.textContent = otherUser;
-
-  // Basi = sudah lama tidak ada heartbeat/update apapun -> jangan percaya is_online/is_typing mentah
-  const lastSeenMs = rawData.last_seen ? new Date(rawData.last_seen).getTime() : 0;
-  const stale = !lastSeenMs || (Date.now() - lastSeenMs) > PRESENCE_STALE_MS;
-  const data = stale ? { ...rawData, is_online: false, is_typing: false } : rawData;
-
-  // Notif admin: user baru online, atau baru mulai mengetik (bukan tiap perubahan kecil)
-  if (currentAccount && currentAccount.role === 'admin') {
-    if (data.is_typing && !prevOtherTyping) notifyAdmin(otherUser + ' sedang mengetik…');
-    if (data.is_online && prevOtherOnline === false) notifyAdmin(otherUser + ' baru online');
-    prevOtherTyping = !!data.is_typing;
-    prevOtherOnline = !!data.is_online;
-  }
-
-  if (data.is_typing) { onlineEl.className = 'topbar-online show typing'; onlineEl.innerHTML = '<span class="topbar-online-dot"></span>' + esc(otherUser) + ' mengetik…'; setTypingUI(true, otherUser); return; }
-  setTypingUI(false);
-  if (data.is_online) { onlineEl.className = 'topbar-online show online'; onlineEl.innerHTML = '<span class="topbar-online-dot"></span>Online'; }
-  else {
-    onlineEl.className = 'topbar-online show offline';
-    const ls = rawData.last_seen ? new Date(rawData.last_seen) : new Date(), diff = Date.now() - ls.getTime();
-    const mn = Math.floor(diff/60000), hr = Math.floor(diff/3600000), dy = Math.floor(diff/86400000);
-    let lbl; if (mn<1) lbl='Baru saja'; else if (mn<60) lbl=mn+' mnt lalu'; else if (hr<24) lbl=hr+' jam lalu'; else if (dy<7) lbl=dy+' hari lalu'; else lbl=ls.toLocaleDateString('id-ID',{day:'numeric',month:'short'});
-    onlineEl.innerHTML = '<span class="topbar-online-dot"></span>Terakhir dilihat ' + lbl;
-  }
-  if (document.getElementById('tabChat').classList.contains('active-tab')) markRead();
-}
-
-// ===== PULIHKAN KONEKSI SAAT TAB DIKEMBALIKAN DARI BFCACHE (buka app lagi di HP) =====
-// Browser mobile sering "membekukan" tab tanpa reload penuh; event 'load' tidak terulang,
-// jadi presence/realtime bisa basi sampai manual refresh. Ini memulihkannya otomatis.
+// ===== PULIHKAN KONEKSI SAAT TAB DIKEMBALIKAN DARI BFCACHE =====
 window.addEventListener('pageshow', (e) => {
   if (!e.persisted || !currentAccount) return;
   if (typeof startPresence === 'function') startPresence();
   if (typeof startRealtime === 'function') startRealtime();
   if (typeof startPoll === 'function') startPoll();
-});
-let _lastHiddenAt = 0;
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') { _lastHiddenAt = Date.now(); return; }
-  if (!currentAccount || !_lastHiddenAt) return;
-  if (Date.now() - _lastHiddenAt > 15000) rpc('update_presence', { p_username: currentAccount.name, p_is_online: true });
 });

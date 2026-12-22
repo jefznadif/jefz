@@ -185,6 +185,7 @@ function showDash() {
 async function doLogout() {
   const ok = await showConfirm('Yakin mau logout?', { icon:'👋', title:'Logout', okText:'Logout', cancelText:'Batal' });
   if (!ok) return;
+  if (typeof stopPresence === 'function') await stopPresence();
   stopCountdown();
   authClearAll();
   window.location.href = 'index.html';

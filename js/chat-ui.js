@@ -297,13 +297,7 @@ async function loadOlderMessages(list) {
 
 // ===== CLEANUP =====
 window.addEventListener('beforeunload', () => {
-  if (presenceTimer) clearInterval(presenceTimer);
   if (pollTimer)     clearInterval(pollTimer);
   if (chatChannel)     { try { sb.removeChannel(chatChannel);     } catch (e) {} }
-  if (presenceChannel) { try { sb.removeChannel(presenceChannel); } catch (e) {} }
-  if (currentAccount) {
-    rpc('update_presence', { p_username: currentAccount.name, p_is_online: false });
-    rpc('update_typing',   { p_username: currentAccount.name, p_is_typing: false });
-  }
   if (typeof vnRecording !== 'undefined' && vnRecording) stopVnRecording(false);
 });
