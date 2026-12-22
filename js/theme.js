@@ -1,7 +1,7 @@
 // Latar gelombang + refraksi kaca (WebGL), dan accent yang bergeser acak.
 (() => {
   const root = document.documentElement;
-  const N = 24, DURATION = 12000;
+  const N = 24, DURATION = 30000;
   let from = Math.random() * 360, to = from + 90, start = performance.now(), lastCss = -1e9;
 
   function hue(now) {
@@ -20,7 +20,11 @@
   const gl = cv.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'low-power' });
 
   let U, ok = false;
-  const FS = `precision mediump float;
+  const FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
 uniform vec2 res; uniform float time, hue; uniform vec4 box[${N}]; uniform float rad[${N}]; uniform int count;
 vec3 pal(float s, float v){ vec3 k=clamp(abs(mod(hue/60.+vec3(0,4,2),6.)-3.)-1.,0.,1.); return v*mix(vec3(1),k,s); }
 vec3 wave(vec2 p){
@@ -57,7 +61,7 @@ void main(){
   gl_FragColor=vec4(col,1);
 }`;
 
-  const SCALE = 1.6; // 1 piksel canvas = 1.6px CSS, biar ringan
+  const SCALE = 2; // 1 piksel canvas = 2px CSS, biar ringan
   function setup() {
     if (!gl) return false;
     const prog = gl.createProgram();
@@ -105,11 +109,11 @@ void main(){
   function frame(now) {
     requestAnimationFrame(frame);
     const h = hue(now);
-    if (now - lastCss > 600) { lastCss = now; root.style.setProperty('--h', h.toFixed(0)); }
+    if (now - lastCss > 1500) { lastCss = now; root.style.setProperty('--h', h.toFixed(0)); }
     if (!ok) return;
     const count = collect();
     const key = count + ':' + boxes.subarray(0, count * 4).join();
-    if (key === lastKey && now - lastDraw < (still ? 1000 : 32)) return; // ~30fps, penuh saat scroll
+    if (key === lastKey && now - lastDraw < (still ? 1000 : 0)) return; // setiap frame agar mulus
     lastKey = key; lastDraw = now;
     const w = Math.ceil(innerWidth / SCALE), ht = Math.ceil(innerHeight / SCALE);
     if (cv.width !== w || cv.height !== ht) { cv.width = w; cv.height = ht; gl.viewport(0, 0, w, ht); }
