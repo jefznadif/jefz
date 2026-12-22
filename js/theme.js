@@ -38,7 +38,7 @@ vec3 wave(vec2 p){
 }
 void main(){
   vec2 p=gl_FragCoord.xy*SCALE; p.y=res.y-p.y;
-  vec2 off=vec2(0); float inside=0., edge=0., light=0.; vec2 lens=vec2(0); float ring=0.;
+  vec2 off=vec2(0); float inside=0., edge=0., light=0.;
   for(int i=0;i<${N};i++){
     if(i>=count) break;
     vec2 h=box[i].zw*.5, d=p-box[i].xy-h;
@@ -55,23 +55,17 @@ void main(){
       off=-n*e*e*e*46.-d*.07; edge=e; inside=cov;
       light=pow(e,5.)*(.25+.75*abs(dot(n,normalize(vec2(-.5,-.85)))));
       if(big>.5){
-        // bengkokan lebar sampai ke tengah kartu, seperti lensa cair
-        float w=1.-clamp(-s/min(h.x,h.y),0.,1.);
-        vec2 q=d/h; vec2 m=q*q*q*q*q; m/=max(length(m),.001);   // arah tepi yang halus
-        lens=d*1.3;   // garis warna lebih rapat di dalam kaca, lengkungannya jadi kelihatan
-        vec2 swirl=vec2(sin(d.y/48.+time*.8), sin(d.x/70.-time*.6));
-        off=-m*w*w*120.-d*.2+swirl*(30.+18.*w);
-        light=pow(e,5.)*(.25+.75*abs(dot(m,normalize(vec2(-.5,-.85)))));
-        // cincin warna yang meliuk mengikuti bentuk kartu
-        ring=pow(.5+.5*sin(w*15.+sin(d.x/48.+time*.7)*2.2+sin(d.y/27.-time*.5)*1.4),3.)*(.2+.8*w);
+        // kaca tebal: background ASLI dibiaskan, tepi lengkungnya lebar sampai ke dalam
+        float w=1.-clamp(-s/(min(h.x,h.y)*.85),0.,1.);
+        vec2 q=d/h; vec2 m=q*q*q*q*q; m/=max(length(m),.001);
+        off=m*w*w*110.-d*.16;
+        light=pow(e,6.)*(.15+.55*abs(dot(m,normalize(vec2(-.5,-.85)))));
       }
     }
   }
   vec3 col;
   if(inside>0.){
-    vec2 s=p+lens;
-    col=vec3(wave(s+off*1.14).r, wave(s+off).g, wave(s+off*.86).b);
-    if(lens!=vec2(0)) col=col*1.1+pal(.85,.16)+ring*pal(.75,.45);
+    col=vec3(wave(p+off*1.12).r, wave(p+off).g, wave(p+off*.88).b);
     col=mix(wave(p)*.9, col*(.9-.12*edge)+light*.45, inside);
   } else col=wave(p)*.9;
   gl_FragColor=vec4(col,1);
