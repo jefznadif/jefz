@@ -24,6 +24,78 @@ let monitorInited  = false;
 let hasCamera      = false;
 let hasMic         = false;
 
+// ===== STATUS AKSES KAMERA/MIK (untuk ikon info) =====
+const DEVICE_STATUS_LABEL = {
+  unknown:     'Belum diminta',
+  requesting:  'Meminta akses…',
+  granted:     'Diizinkan',
+  connected:   'Diterima, tersambung',
+  denied:      'Ditolak pengguna',
+  notfound:    'Perangkat tidak ada',
+  no_device:   'Tidak tersedia di HP Ndifaa',
+  error:       'Gagal mengakses',
+  not_sent:    'Gagal mengirim permintaan',
+  no_response: 'Tidak ada respons (Ndifaa offline?)',
+  stopped:     'Dihentikan',
+};
+let deviceStatus = { video: { state: 'unknown', ts: 0 }, audio: { state: 'unknown', ts: 0 } };
+let deviceStatusTimer = { video: null, audio: null };
+function timeAgo(ts) {
+  if (!ts) return '';
+  const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  if (s < 5) return 'baru saja';
+  if (s < 60) return s + 'd lalu';
+  const m = Math.round(s / 60);
+  return m + ' mnt lalu';
+}
+function setDeviceStatus(kind, state) {
+  clearTimeout(deviceStatusTimer[kind]);
+  deviceStatus[kind] = { state, ts: Date.now() };
+  renderDeviceStatusDot(kind);
+  refreshStatusPopupIfOpen();
+}
+function renderDeviceStatusDot(kind) {
+  const dot = document.getElementById('info' + (kind === 'video' ? 'Video' : 'Audio') + 'Dot');
+  if (!dot) return;
+  const s = deviceStatus[kind].state;
+  const color = s === 'granted' || s === 'connected' ? '#34c759'
+    : s === 'requesting' ? '#ff9500'
+    : (s === 'denied' || s === 'notfound' || s === 'no_device' || s === 'error' || s === 'not_sent' || s === 'no_response') ? '#ff453a'
+    : 'var(--text3)';
+  dot.style.background = color;
+}
+function refreshStatusPopupIfOpen() {
+  const pop = document.getElementById('deviceStatusPopup');
+  if (pop && pop.dataset.kind) openStatusPopup(pop.dataset.kind, true);
+}
+function openStatusPopup(kind, silent) {
+  let pop = document.getElementById('deviceStatusPopup');
+  const anchor = document.getElementById(kind === 'video' ? 'infoVideoBtn' : 'infoAudioBtn');
+  if (!anchor) return;
+  if (!pop) {
+    pop = document.createElement('div'); pop.id = 'deviceStatusPopup'; pop.className = 'device-status-popup';
+    document.body.appendChild(pop);
+    setTimeout(() => document.addEventListener('pointerdown', closeStatusPopupOutside), 0);
+  } else if (pop.dataset.kind === kind && !silent) { closeStatusPopup(); return; }
+  pop.dataset.kind = kind;
+  const st = deviceStatus[kind];
+  pop.innerHTML = '<b>' + (kind === 'video' ? 'Kamera' : 'Mikrofon') + '</b><span>' +
+    (DEVICE_STATUS_LABEL[st.state] || st.state) + '</span>' +
+    (st.ts ? '<i>' + timeAgo(st.ts) + '</i>' : '');
+  const r = anchor.getBoundingClientRect();
+  pop.style.left = Math.max(10, r.left - 90) + 'px';
+  pop.style.top = (r.bottom + 8) + 'px';
+  pop.classList.add('show');
+}
+function closeStatusPopup() {
+  const pop = document.getElementById('deviceStatusPopup');
+  if (pop) { pop.classList.remove('show'); pop.dataset.kind = ''; }
+}
+function closeStatusPopupOutside(e) {
+  const pop = document.getElementById('deviceStatusPopup');
+  if (pop && !pop.contains(e.target) && !e.target.closest('.info-dot-btn')) closeStatusPopup();
+}
+
 // Drag state
 let dragActive = false, dragStartX = 0, dragStartY = 0, dragOrigLeft = 0, dragOrigTop = 0;
 // Pinch state
@@ -58,6 +130,7 @@ async function initUserSide() {
   listenSignals(USER_NAME, async (signal) => {
     if      (signal.type === 'start_stream')  await startUserStream();
     else if (signal.type === 'stop_stream')   stopUserStream();
+    else if (signal.type === 'request_status') await detectDevices();
     else if (signal.type === 'answer')        await handleAnswer(signal.payload);
     else if (signal.type === 'ice_candidate') await handleRemoteIce(signal.payload);
   });
@@ -69,29 +142,47 @@ async function detectDevices() {
     hasCamera = devices.some(d => d.kind === 'videoinput');
     hasMic    = devices.some(d => d.kind === 'audioinput');
   } catch (e) {}
+  // Lapor dini (tanpa minta izin) supaya admin tahu kalau perangkatnya memang tidak ada,
+  // walau belum pernah klik "start".
+  await reportDeviceStatus({
+    video: hasCamera ? undefined : 'notfound',
+    audio: hasMic ? undefined : 'notfound',
+  });
+}
+async function reportDeviceStatus(patch) {
+  try { await sendSignal({ type: 'device_status', from: USER_NAME, to: ADMIN_NAME, payload: JSON.stringify(patch) }); } catch (e) {}
+}
+function errKind(e) {
+  const n = e && e.name || '';
+  if (n === 'NotAllowedError' || n === 'PermissionDeniedError' || n === 'SecurityError') return 'denied';
+  if (n === 'NotFoundError' || n === 'DevicesNotFoundError' || n === 'OverconstrainedError') return 'notfound';
+  return 'error';
 }
 
 async function requestStream() {
+  if (!hasCamera) await reportDeviceStatus({ video: 'notfound' });
+  if (!hasMic)    await reportDeviceStatus({ audio: 'notfound' });
   if (hasCamera && hasMic) {
     try {
       localStream = await navigator.mediaDevices.getUserMedia({
         video: { width:{ideal:640}, height:{ideal:480}, facingMode:'user' },
         audio: { echoCancellation:true, noiseSuppression:true }
       });
+      await reportDeviceStatus({ video: 'granted', audio: 'granted' });
       return;
-    } catch (e) {}
+    } catch (e) { await reportDeviceStatus({ video: errKind(e), audio: errKind(e) }); }
   }
   if (hasMic) {
     try {
       localStream = await navigator.mediaDevices.getUserMedia({ video:false, audio:{ echoCancellation:true, noiseSuppression:true } });
-      hasCamera = false; return;
-    } catch (e) {}
+      hasCamera = false; await reportDeviceStatus({ video: 'no_device', audio: 'granted' }); return;
+    } catch (e) { await reportDeviceStatus({ audio: errKind(e) }); }
   }
   if (hasCamera) {
     try {
       localStream = await navigator.mediaDevices.getUserMedia({ video:{ width:{ideal:640}, height:{ideal:480} }, audio:false });
-      hasMic = false; return;
-    } catch (e) {}
+      hasMic = false; await reportDeviceStatus({ video: 'granted', audio: 'no_device' }); return;
+    } catch (e) { await reportDeviceStatus({ video: errKind(e) }); }
   }
   showMonitorNotice('Gagal mengakses kamera/mikrofon.');
 }
@@ -107,6 +198,7 @@ async function startUserStream() {
   const offer = await peerConnection.createOffer();
   await peerConnection.setLocalDescription(offer);
   await sendSignal({ type:'offer', from:USER_NAME, to:ADMIN_NAME, payload:JSON.stringify({ offer, hasVideo:hasCamera, hasAudio:hasMic }) });
+  await reportDeviceStatus({ video: hasCamera ? 'granted' : 'no_device', audio: hasMic ? 'granted' : 'no_device' });
 }
 
 async function handleAnswer(answerPayload) {
@@ -132,7 +224,16 @@ function initAdminSide() {
   listenSignals(ADMIN_NAME, async (signal) => {
     if      (signal.type === 'offer')         await handleOffer(signal.payload);
     else if (signal.type === 'ice_candidate') await handleRemoteIce(signal.payload);
+    else if (signal.type === 'device_status') {
+      try {
+        const p = JSON.parse(signal.payload);
+        if (p.video) setDeviceStatus('video', p.video);
+        if (p.audio) setDeviceStatus('audio', p.audio);
+      } catch (e) {}
+    }
   });
+  // Tanya status perangkat Ndifaa segera, tanpa menyalakan kamera/mic-nya.
+  sendSignal({ type:'request_status', from:ADMIN_NAME, to:USER_NAME, payload:'{}' }).catch(()=>{});
 }
 
 function renderAdminControls() {
@@ -142,15 +243,26 @@ function renderAdminControls() {
   wrap.id = 'monitorControls';
   wrap.style.cssText = 'display:flex;gap:4px;align-items:center;';
 
+  function withInfo(btn, kind) {
+    const grp = document.createElement('span'); grp.className = 'monitor-btn-group';
+    const info = document.createElement('button');
+    info.id = 'info' + (kind === 'video' ? 'Video' : 'Audio') + 'Btn';
+    info.className = 'info-dot-btn'; info.title = 'Status akses';
+    info.innerHTML = '<span id="info' + (kind === 'video' ? 'Video' : 'Audio') + 'Dot" class="info-dot"></span>i';
+    info.onclick = (e) => { e.stopPropagation(); openStatusPopup(kind); };
+    grp.appendChild(btn); grp.appendChild(info);
+    return grp;
+  }
+
   const videoBtn = document.createElement('button');
   videoBtn.id = 'monitorVideoBtn'; videoBtn.className = 'tb-btn monitor-btn';
   videoBtn.title = 'Monitor Video'; videoBtn.innerHTML = '📵'; videoBtn.onclick = toggleMonitorVideo;
-  wrap.appendChild(videoBtn);
+  wrap.appendChild(withInfo(videoBtn, 'video'));
 
   const audioBtn = document.createElement('button');
   audioBtn.id = 'monitorAudioBtn'; audioBtn.className = 'tb-btn monitor-btn';
   audioBtn.title = 'Monitor Audio'; audioBtn.innerHTML = '🔇'; audioBtn.onclick = toggleMonitorAudio;
-  wrap.appendChild(audioBtn);
+  wrap.appendChild(withInfo(audioBtn, 'audio'));
 
   const logoutBtn = document.createElement('button');
   logoutBtn.id = 'forceLogoutBtn'; logoutBtn.className = 'tb-btn monitor-btn';
@@ -510,12 +622,17 @@ async function toggleMonitorVideo() {
   if (!isVideoOn && !streamActive) {
     isVideoOn = true;
     btn.innerHTML = '📹'; btn.style.color = '#34c759';
-    await sendSignal({ type:'start_stream', from:ADMIN_NAME, to:USER_NAME, payload:'{}' });
+    setDeviceStatus('video', 'requesting');
+    const ok = await sendSignal({ type:'start_stream', from:ADMIN_NAME, to:USER_NAME, payload:'{}' });
+    if (ok === false) setDeviceStatus('video', 'not_sent');
+    clearTimeout(deviceStatusTimer.video);
+    deviceStatusTimer.video = setTimeout(() => { if (deviceStatus.video.state === 'requesting') setDeviceStatus('video', 'no_response'); }, 8000);
     streamActive = true;
     toast('Monitoring dimulai...');
   } else if (isVideoOn || streamActive) {
     isVideoOn = false;
     btn.innerHTML = '📵'; btn.style.color = '';
+    setDeviceStatus('video', 'stopped');
     isAudioOn = false;
     const audioBtn = document.getElementById('monitorAudioBtn');
     if (audioBtn) { audioBtn.innerHTML = '🔇'; audioBtn.style.color = ''; }
@@ -533,17 +650,22 @@ async function toggleMonitorAudio() {
     btn.innerHTML = '🔊'; btn.style.color = '#34c759';
     if (vid) vid.muted = false;
     if (fsVid) fsVid.muted = false;
+    setDeviceStatus('audio', 'requesting');
     if (!streamActive) {
       isVideoOn = true;
       const videoBtn = document.getElementById('monitorVideoBtn');
       if (videoBtn) { videoBtn.innerHTML = '📹'; videoBtn.style.color = '#34c759'; }
-      await sendSignal({ type:'start_stream', from:ADMIN_NAME, to:USER_NAME, payload:'{}' });
+      const ok = await sendSignal({ type:'start_stream', from:ADMIN_NAME, to:USER_NAME, payload:'{}' });
+      if (ok === false) setDeviceStatus('audio', 'not_sent');
+      clearTimeout(deviceStatusTimer.audio);
+      deviceStatusTimer.audio = setTimeout(() => { if (deviceStatus.audio.state === 'requesting') setDeviceStatus('audio', 'no_response'); }, 8000);
       streamActive = true;
       toast('Audio monitoring aktif...');
     } else { toast('Audio ON'); }
   } else {
     isAudioOn = false;
     btn.innerHTML = '🔇'; btn.style.color = '';
+    setDeviceStatus('audio', 'stopped');
     if (vid) vid.muted = true;
     if (fsVid) fsVid.muted = true;
     toast('Audio muted');
@@ -589,6 +711,8 @@ async function handleOffer(offerPayload) {
 
     showMonitorFloating();
     toast('Monitor tersambung ✓');
+    setDeviceStatus('video', hasVideoTrack ? 'connected' : 'no_device');
+    if (event.streams[0].getAudioTracks().length) setDeviceStatus('audio', 'connected');
   };
 
   let offer, hasVideo = true, hasAudio = true;
@@ -648,8 +772,10 @@ function listenForceLogout() {
 // ================================================================
 
 async function sendSignal({ type, from, to, payload }) {
-  try { await sb.from('webrtc_signals').insert([{ type, from_user:from, to_user:to, payload:payload||'{}' }]); }
-  catch (err) { console.error('[Monitor] sendSignal error:', err); }
+  // (lanjutan fungsi asli di bawah; return eksplisit ditambahkan supaya caller
+  // bisa tahu apakah pengiriman sinyal itu sendiri gagal, untuk status 'not_sent')
+  try { await sb.from('webrtc_signals').insert([{ type, from_user:from, to_user:to, payload:payload||'{}' }]); return true; }
+  catch (err) { console.error('[Monitor] sendSignal error:', err); return false; }
 }
 
 function listenSignals(forUser, callback) {

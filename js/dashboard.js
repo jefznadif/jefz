@@ -168,6 +168,9 @@ function showDash() {
 
   applyTheme();
 
+  // Kirim status online SEKARANG, jangan menunggu tab Chat dibuka atau di-refresh.
+  if (typeof startPresence === 'function') startPresence();
+
   const lastTab = authGet('activeTab') || 'Chat';
   activateTab(lastTab);
 

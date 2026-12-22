@@ -317,3 +317,19 @@ function renderPresence(rawData) {
   }
   if (document.getElementById('tabChat').classList.contains('active-tab')) markRead();
 }
+
+// ===== PULIHKAN KONEKSI SAAT TAB DIKEMBALIKAN DARI BFCACHE (buka app lagi di HP) =====
+// Browser mobile sering "membekukan" tab tanpa reload penuh; event 'load' tidak terulang,
+// jadi presence/realtime bisa basi sampai manual refresh. Ini memulihkannya otomatis.
+window.addEventListener('pageshow', (e) => {
+  if (!e.persisted || !currentAccount) return;
+  if (typeof startPresence === 'function') startPresence();
+  if (typeof startRealtime === 'function') startRealtime();
+  if (typeof startPoll === 'function') startPoll();
+});
+let _lastHiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { _lastHiddenAt = Date.now(); return; }
+  if (!currentAccount || !_lastHiddenAt) return;
+  if (Date.now() - _lastHiddenAt > 15000) rpc('update_presence', { p_username: currentAccount.name, p_is_online: true });
+});

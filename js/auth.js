@@ -154,6 +154,8 @@ async function doLogin() {
       authSet('activeTab',     'Chat',                      persist);
 
       document.getElementById('pinInput').value = '';
+      // Kirim status online saat ini juga, tidak menunggu dashboard.html selesai dimuat.
+      try { await sb.rpc('update_presence', { p_username: currentAccount.name, p_is_online: true }); } catch (e) {}
       window.location.href = 'dashboard.html';
 
     } else {
