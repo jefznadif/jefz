@@ -21,11 +21,6 @@ body,button,input,textarea,select{font-family:'Geist',system-ui,sans-serif!impor
 
 /* Latar bergaris gelombang */
 #globalBg,#globalBg.dark{background:hsl(var(--h) 60% 7%)!important}
-#globalBg::before{content:"";position:absolute;inset:-35%;
-  background:radial-gradient(ellipse at 68% 42%,hsl(var(--h) 95% 60%/.7),transparent 48%),
-  repeating-linear-gradient(118deg,hsl(var(--h) 70% 6%) 0,hsl(var(--h) 75% 25%) 45px,hsl(var(--h) 85% 40%) 65px,hsl(var(--h) 70% 6%) 110px);
-  filter:blur(9px);animation:ripple 26s ease-in-out infinite alternate}
-@keyframes ripple{to{transform:translate3d(6%,-4%,0) rotate(7deg)}}
 .g-orb,.login-bg,#themeBtn{display:none!important}
 
 /* Kaca */
@@ -59,3 +54,11 @@ button:active,.note-card:active,.g-item:active{scale:.96;transition-duration:.1s
 .modal-overlay.show .modal-box{animation:grow .28s var(--ease)}
 @keyframes grow{from{opacity:0;transform:scale(.85)}}
 @media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+
+/* Versi ringan: tanpa blur CSS; kaca dibiaskan oleh canvas WebGL */
+#liquid{position:fixed;left:0;top:0;width:100%;height:100%;z-index:0;pointer-events:none}
+#globalBg,#globalBg.dark{background:radial-gradient(circle at 70% 40%,hsl(var(--h) 70% 28%),hsl(var(--h) 60% 7%) 70%)!important}
+body *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.gl :is(.topbar,.bottom-nav,.chat-bar,.bubble,.note-card,.account-card,.notes-countdown-banner,.reply-banner){
+  background:transparent!important;border-color:rgba(255,255,255,.16)!important;
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.35)!important;text-shadow:0 1px 3px rgba(0,0,0,.6)}
