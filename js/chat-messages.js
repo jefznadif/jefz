@@ -211,67 +211,65 @@ function parseUA(ua) {
   return (os?os+' · ':'')+browser;
 }
 
-async function showMsgInfo(msgId, senderName) {
-  // Ambil status — user_agent tersimpan dari PENERIMA saat delivered/read
-  let statusData = null;
-  try {
-    const { data } = await sb.from('message_status').select('*').eq('message_id', msgId).maybeSingle();
-    statusData = data;
-  } catch(e) {}
+async function loadMsgInfo(msgId) {
+  const { data: msg, error } = await sb.from('chat_messages').select('*').eq('id', msgId).maybeSingle();
+  if (error) throw error;
+  if (!msg) return null;
+  const { data: rows, error: e2 } = await sb.from('message_status').select('*')
+    .eq('message_id', msgId).neq('recipient_name', msg.sender_name);
+  if (e2) throw e2;
+  return { msg, st: (rows || [])[0] || {} };
+}
 
-  let msgData = null;
-  try {
-    const { data } = await sb.from('chat_messages').select('created_at,sender_name').eq('id', msgId).single();
-    msgData = data;
-  } catch(e) {}
+function msgKind(text) {
+  const t = String(text || '');
+  if (t.startsWith('[img]')) return '📷 Foto';
+  if (t.startsWith('[video]')) return '🎬 Video';
+  if (t.startsWith('[voice]')) return '🎤 Voice note (' + fmtDuration(Number(t.split('|')[1]) || 0) + ')';
+  return t.length > 120 ? t.slice(0, 120) + '…' : t;
+}
 
-  const senderColor = senderName === "Jef'z" ? '#007aff' : '#e91e8c';
+function msgInfoHtml(info) {
+  if (!info) return '<p class="state-msg">Pesan sudah dihapus</p>';
+  const { msg, st } = info;
+  const to = msg.sender_name === "Jef'z" ? 'Ndifaa' : "Jef'z";
+  const line = (label, value) => '<div style="padding:10px 20px;border-bottom:1px solid var(--separator);">' +
+    '<div style="font-size:11px;color:var(--text3);">' + label + '</div>' +
+    '<div style="font-size:13px;color:var(--text);font-weight:600;word-break:break-word;">' + esc(value) + '</div></div>';
+  const time = (v, empty) => v ? fmtDateTime(v) : empty;
+  const status = st.status === 'read' ? 'Dibaca' : st.status === 'delivered' ? 'Diterima (centang 2)' : 'Terkirim (centang 1)';
+  return line('Pesan', msgKind(msg.message)) +
+    line('Dari → Ke', msg.sender_name + ' → ' + to) +
+    line('Status', status) +
+    line('✓ Terkirim', time(msg.created_at, '—')) +
+    line('✓✓ Diterima', time(st.delivered_at, st.status ? 'Jam tidak tercatat' : 'Belum')) +
+    line('👁 Dibaca', time(st.read_at, 'Belum')) +
+    line('Perangkat ' + to, st.user_agent ? parseUA(st.user_agent) : '—');
+}
 
-  // user_agent disimpan saat pihak PENERIMA update status (delivered/read)
-  // Jadi ini adalah device penerima (their device)
-  const recipientUA    = statusData && statusData.user_agent ? statusData.user_agent : null;
-  const recipientName  = statusData && statusData.recipient_name ? statusData.recipient_name : otherUser;
-  const deviceInfo     = recipientUA ? parseUA(recipientUA) : '—';
-  const deviceFull     = recipientUA || '—';
-
-  const rows = [
-    { icon:'📤', label:'Dikirim',   time: msgData    ? msgData.created_at       : null, color:'var(--text3)' },
-    { icon:'✓',  label:'Terkirim',  time: statusData ? statusData.sent_at        : null, color:'var(--text3)' },
-    { icon:'✓✓', label:'Diterima',  time: statusData ? statusData.delivered_at   : null, color:'var(--text3)' },
-    { icon:'👁',  label:'Dibaca',    time: statusData ? statusData.read_at        : null, color:'#34c759'      },
-  ];
-
-  const rowsHtml = rows.map(r =>
-    '<div style="display:flex;align-items:center;gap:12px;padding:11px 20px;border-bottom:1px solid var(--separator);">' +
-      '<span style="font-size:15px;width:24px;text-align:center;color:'+r.color+'">'+r.icon+'</span>' +
-      '<div><div style="font-size:13px;font-weight:600;color:var(--text);">'+r.label+'</div>' +
-      '<div style="font-size:11px;color:var(--text3);">'+(r.time?fmtDateTime(r.time):'—')+'</div></div>' +
-    '</div>'
-  ).join('');
-
+async function showMsgInfo(msgId) {
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay show'; overlay.style.zIndex = '9500';
-
   const box = document.createElement('div');
   box.className = 'modal-box confirm-modal-box';
-  box.style.cssText = 'max-width:340px;padding:0;overflow:hidden;';
-  box.innerHTML =
-    '<div style="padding:16px 20px 12px;border-bottom:1px solid var(--separator);display:flex;align-items:center;gap:8px;">' +
-      '<div style="width:8px;height:8px;border-radius:50%;background:'+senderColor+';"></div>' +
-      '<span style="font-size:16px;font-weight:700;color:var(--text);">Info Pesan</span>' +
-      '<span style="font-size:11px;color:var(--text3);margin-left:auto;">'+esc(senderName)+'</span>' +
-    '</div>' +
-    rowsHtml +
-    '<div style="padding:12px 20px;border-bottom:1px solid var(--separator);">' +
-      '<div style="font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">Device '+esc(recipientName||'Penerima')+'</div>' +
-      '<div style="font-size:13px;color:var(--text);font-weight:600;margin-bottom:3px;">'+esc(deviceInfo)+'</div>' +
-      '<div style="font-size:10px;color:var(--text3);line-height:1.5;word-break:break-all;">'+esc(deviceFull)+'</div>' +
-    '</div>' +
-    '<button onclick="this.closest(\'.modal-overlay\').remove()" style="width:100%;padding:14px;border:none;background:transparent;font-size:15px;font-weight:600;color:var(--accent);cursor:pointer;">Tutup</button>';
+  box.style.cssText = 'max-width:340px;padding:0;overflow:auto;max-height:80vh;';
+  box.innerHTML = '<div style="padding:16px 20px 12px;font-size:16px;font-weight:700;color:var(--text);">Info Pesan</div>' +
+    '<div class="info-body"><p class="state-msg">Memuat…</p></div>' +
+    '<button type="button" style="width:100%;padding:13px;border:0;background:none;color:var(--accent);font-weight:700;">Tutup</button>';
+  overlay.appendChild(box); document.body.appendChild(overlay);
 
-  overlay.appendChild(box);
-  overlay.addEventListener('click', (e) => { if (e.target===overlay) overlay.remove(); });
-  document.body.appendChild(overlay);
+  let timer = null;
+  const close = () => { clearInterval(timer); overlay.remove(); };
+  box.querySelector('button').onclick = close;
+  overlay.onclick = (e) => { if (e.target === overlay) close(); };
+
+  const body = box.querySelector('.info-body');
+  const refresh = async () => {
+    try { body.innerHTML = msgInfoHtml(await loadMsgInfo(msgId)); }
+    catch (e) { body.innerHTML = '<p class="state-msg">Gagal memuat info</p>'; }
+  };
+  await refresh();
+  if (overlay.isConnected) timer = setInterval(refresh, 2000);   // live selama terbuka
 }
 
 // ===== MSG MENU =====
@@ -347,9 +345,9 @@ async function sendMsg() {
     if(error){showErr('Gagal kirim: '+error.message);const t=document.querySelector('[data-msg-id="'+tempId+'"]');if(t)t.remove();seenMsgIds.delete(tempId);delete statusMap[tempId];inp.value=msg;sending=false;return;}
     if(data){
       const id=String(data.id); const t=document.querySelector('[data-msg-id="'+tempId+'"]');
-      seenMsgIds.delete(tempId);delete statusMap[tempId];statusMap[id]='sent';seenMsgIds.add(id);lastPollTs=data.created_at;
+      seenMsgIds.delete(tempId);delete statusMap[tempId];statusMap[id]=statusMap[id]||'sent';seenMsgIds.add(id);lastPollTs=data.created_at;
       const realEl=buildMsg(data);if(t)t.replaceWith(realEl);else list.appendChild(realEl);
-      upsertStatus(data.id,'sent');
+      setStatusInDom(data.id,'sent');
       pushAdmin('chat', data.id);
     }
   } catch(err){showErr('Error: '+err.message);inp.value=msg;}

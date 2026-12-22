@@ -236,12 +236,12 @@ async function uploadVoiceNote(blob, duration) {
     pushAdmin('chat', data.id);
     const id = String(data.id);
     if (!seenMsgIds.has(id)) {
-      seenMsgIds.add(id); statusMap[id] = 'sent'; lastPollTs = data.created_at;
+      seenMsgIds.add(id); statusMap[id] = statusMap[id] || 'sent'; lastPollTs = data.created_at;
       const list = document.getElementById('chatList');
       const ph   = list.querySelector('.state-msg'); if (ph) list.innerHTML = '';
       list.appendChild(buildMsg(data)); scrollToBottom(list, true);
     }
-    upsertStatus(data.id, 'sent');
+    setStatusInDom(data.id, 'sent');
   }
 }
 

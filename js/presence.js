@@ -43,6 +43,7 @@ async function startPresence() {
   if (presenceChannel) { sendState({ hello: true }); fetchPresence(); return; }
 
   presenceChannel = sb.channel('jefz_presence')
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, () => syncReceipts())
     .on('broadcast', { event: 'state' }, ({ payload }) => onPeerState(payload))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'user_presence' }, (p) => {
       if (p.new && p.new.username === otherUser) applyLastSeen(p.new);
@@ -59,12 +60,11 @@ async function startPresence() {
   presenceTimers = [
     setInterval(() => { if (isVisible()) sendState(); }, PING_MS),
     setInterval(() => { if (isVisible()) saveLastSeen(true); }, DB_BEAT_MS),
-    setInterval(() => {
-      const tab = document.getElementById('tabChat');
-      if (isVisible() && tab && tab.classList.contains('active-tab')) markRead();
-    }, 5000),
+    setInterval(syncReceipts, 5000),
+    setInterval(refreshReceipts, 3000),
     setInterval(renderPresence, 1000)
   ];
+  syncReceipts();
   await fetchPresence();
 }
 
@@ -160,7 +160,7 @@ function stopTyping() {
 // ===== SIKLUS HIDUP HALAMAN =====
 document.addEventListener('visibilitychange', () => {
   if (!currentAccount || !presenceChannel) return;
-  if (isVisible()) { sendState({ hello: true }); saveLastSeen(true); pushAdmin('online'); fetchPresence(); }
+  if (isVisible()) { sendState({ hello: true }); saveLastSeen(true); pushAdmin('online'); fetchPresence(); syncReceipts(); }
   else { stopTyping(); sendState({ online: false, typing: false }); saveLastSeen(false); }
 });
 window.addEventListener('pagehide', () => {

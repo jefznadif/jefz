@@ -131,46 +131,66 @@ function statusHtml(s) {
   return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" width="13" height="13" class="status-pending"><circle cx="8" cy="8" r="6.5"/><polyline points="8 4.5 8 8 10.5 10"/></svg>';
 }
 
+const STATUS_RANK = { pending: 0, sent: 1, delivered: 2, read: 3 };
+
+// Status hanya boleh naik: 1 centang -> 2 centang -> dibaca
 function setStatusInDom(msgId, status) {
-  statusMap[String(msgId)] = status;
-  const ic = document.querySelector('[data-status-msg-id="' + msgId + '"]');
-  if (ic) ic.innerHTML = statusHtml(status);
+  const id = String(msgId);
+  if ((STATUS_RANK[status] || 0) > (STATUS_RANK[statusMap[id]] || 0)) statusMap[id] = status;
+  const ic = document.querySelector('[data-status-msg-id="' + id + '"]');
+  if (ic && ic.dataset.s !== statusMap[id]) { ic.dataset.s = statusMap[id]; ic.innerHTML = statusHtml(statusMap[id]); }
 }
 
+// Sisi PENGIRIM: hanya baris milik penerima yang dihitung
 async function preloadAllStatuses(msgIds) {
-  if (!msgIds.length) return;
+  if (!msgIds.length || !currentAccount) return;
   try {
-    const { data } = await sb.from('message_status').select('message_id,status').in('message_id', msgIds);
-    if (data) data.forEach(r => { statusMap[String(r.message_id)] = r.status; });
+    const { data } = await sb.from('message_status').select('message_id,status')
+      .in('message_id', msgIds).neq('recipient_name', currentAccount.name);
+    if (data) data.forEach(r => setStatusInDom(r.message_id, r.status));
   } catch (e) {}
 }
 
-async function upsertStatus(msgId, status) {
-  if (!currentAccount) return;
-  try {
-    const row = {
-      message_id:     msgId,
-      recipient_name: currentAccount.name,
-      status,
-      updated_at:     new Date().toISOString(),
-      // Simpan user_agent PENERIMA (their device)
-      // Ini diisi oleh pihak yang menerima pesan (delivered/read = their device)
-      user_agent:     status === 'sent' ? null : navigator.userAgent
-    };
-    if (status === 'sent')      row.sent_at      = new Date().toISOString();
-    if (status === 'delivered') row.delivered_at  = new Date().toISOString();
-    if (status === 'read')      row.read_at       = new Date().toISOString();
-    await sb.from('message_status').upsert(row, { onConflict: 'message_id,recipient_name' });
-    setStatusInDom(msgId, status);
-  } catch (e) {}
-}
-
-async function markRead() {
+// Sisi PENERIMA: tandai diterima / dibaca, sekali saja supaya jamnya tidak berubah
+let receiptBusy = false, receiptAgain = false;
+async function syncReceipts() {
   if (!currentAccount || !otherUser) return;
+  if (receiptBusy) { receiptAgain = true; return; }
+  receiptBusy = true;
   try {
-    const { data } = await sb.from('chat_messages').select('id').eq('sender_name', otherUser).order('created_at', { ascending: false }).limit(30);
-    if (data) for (const m of data) await upsertStatus(m.id, 'read');
-  } catch (e) {}
+    const tab = document.getElementById('tabChat');
+    const reading = document.visibilityState === 'visible' && !!tab && tab.classList.contains('active-tab');
+    const want = reading ? 'read' : 'delivered';
+    const { data: msgs, error } = await sb.from('chat_messages').select('id')
+      .eq('sender_name', otherUser).order('created_at', { ascending: false }).limit(100);
+    if (error || !msgs || !msgs.length) return;
+    const { data: rows, error: e2 } = await sb.from('message_status').select('message_id,status,delivered_at')
+      .eq('recipient_name', currentAccount.name).in('message_id', msgs.map(m => m.id));
+    if (e2) return;
+    const mine = new Map(rows.map(r => [String(r.message_id), r]));
+    await Promise.all(msgs.map(m => {
+      const old = mine.get(String(m.id));
+      if (old && STATUS_RANK[old.status] >= STATUS_RANK[want]) return null;
+      const now = new Date().toISOString();
+      const row = { message_id: m.id, recipient_name: currentAccount.name, status: want, updated_at: now, user_agent: navigator.userAgent };
+      if (!old || !old.delivered_at) row.delivered_at = now;
+      if (want === 'read') row.read_at = now;
+      return sb.from('message_status').upsert(row, { onConflict: 'message_id,recipient_name' });
+    }));
+  } catch (e) { console.warn('receipt', e); }
+  finally {
+    receiptBusy = false;
+    if (receiptAgain) { receiptAgain = false; syncReceipts(); }
+  }
+}
+const markRead = () => syncReceipts();
+
+// Cadangan bila event realtime terlewat: cek pesan sendiri yang belum dibaca
+function refreshReceipts() {
+  if (!currentAccount || document.visibilityState !== 'visible') return;
+  const ids = [...document.querySelectorAll('[data-status-msg-id]')].map(e => e.dataset.statusMsgId)
+    .filter(id => !id.startsWith('temp_') && statusMap[id] !== 'read').slice(-50);
+  preloadAllStatuses(ids);
 }
 
 // ===== TOPBAR USER =====
@@ -190,8 +210,7 @@ function startRealtime() {
       const id = String(p.new.id); if (seenMsgIds.has(id)) return;
       appendMsg(p.new, true);
       if (currentAccount && p.new.sender_name !== currentAccount.name) {
-        const open = document.getElementById('tabChat').classList.contains('active-tab');
-        upsertStatus(p.new.id, open ? 'read' : 'delivered');
+        syncReceipts();
         if (currentAccount.role === 'admin') {
           const preview = String(p.new.message || '').startsWith('[img]') ? '📷 Foto'
             : String(p.new.message || '').startsWith('[video]') ? '🎬 Video'
@@ -208,7 +227,7 @@ function startRealtime() {
       seenMsgIds.delete(String(p.old.id));
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'message_status' }, (p) => {
-      if (!p.new) return; setStatusInDom(p.new.message_id, p.new.status);
+      if (!p.new || !currentAccount || p.new.recipient_name === currentAccount.name) return; setStatusInDom(p.new.message_id, p.new.status);
     })
     .subscribe();
 }
