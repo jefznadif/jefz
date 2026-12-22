@@ -1,0 +1,61 @@
+/* Tema Liquid Glass. Dimuat setelah CSS lama; hapus <link>-nya untuk kembali. */
+:root{--h:125}
+body,body.dark{
+  --ff-sys:'Geist',system-ui,sans-serif;--ff-serif:var(--ff-sys);--ff-marketing:var(--ff-sys);
+  --accent:hsl(var(--h) 85% 58%);--accent-glow:hsl(var(--h) 85% 55%/.35);
+  --bg:hsl(var(--h) 45% 6%);--bg2:hsl(var(--h) 40% 10%/.9);
+  --glass:hsl(var(--h) 45% 11%/.55);--glass-border:rgba(255,255,255,.14);
+  --glass-shadow:0 14px 34px rgba(0,0,0,.4);
+  --text:#f4f8f5;--text2:rgba(244,248,245,.8);--text3:rgba(244,248,245,.56);
+  --separator:rgba(255,255,255,.12);
+  --bubble-mine:hsl(var(--h) 80% 42%/.45);--bubble-bm:hsl(var(--h) 90% 70%/.35);
+  --bubble-their:hsl(var(--h) 30% 12%/.7);--bubble-bt:rgba(255,255,255,.14);
+  --nav-bg:var(--glass);--topbar-bg:var(--glass);--input-bg:rgba(0,0,0,.34);
+  --blur:blur(10px) saturate(180%) brightness(1.08);
+  --glass-highlight:inset 0 1px 1px rgba(255,255,255,.45),inset 0 -2px 3px rgba(255,255,255,.16),
+    inset 10px 0 18px -12px hsl(var(--h) 90% 75%/.55),inset -10px 0 18px -12px rgba(0,0,0,.8),0 14px 30px rgba(0,0,0,.35);
+  --ease:cubic-bezier(.22,1,.36,1);--spring:cubic-bezier(.34,1.56,.64,1);
+  color:var(--text);letter-spacing:-.01em;
+}
+body,button,input,textarea,select{font-family:'Geist',system-ui,sans-serif!important}
+
+/* Latar bergaris gelombang */
+#globalBg,#globalBg.dark{background:hsl(var(--h) 60% 7%)!important}
+#globalBg::before{content:"";position:absolute;inset:-35%;
+  background:radial-gradient(ellipse at 68% 42%,hsl(var(--h) 95% 60%/.7),transparent 48%),
+  repeating-linear-gradient(118deg,hsl(var(--h) 70% 6%) 0,hsl(var(--h) 75% 25%) 45px,hsl(var(--h) 85% 40%) 65px,hsl(var(--h) 70% 6%) 110px);
+  filter:blur(9px);animation:ripple 26s ease-in-out infinite alternate}
+@keyframes ripple{to{transform:translate3d(6%,-4%,0) rotate(7deg)}}
+.g-orb,.login-bg,#themeBtn{display:none!important}
+
+/* Kaca */
+.topbar,.bottom-nav{left:10px;right:10px;border:1px solid var(--glass-border);border-radius:999px;box-shadow:var(--glass-highlight)}
+body{--topbar-h:72px;--nav-h:80px}
+.topbar{top:8px;height:58px}
+.bottom-nav{bottom:calc(8px + env(safe-area-inset-bottom,0px));height:64px;padding:0 6px}
+.nav-item{border-radius:999px;border:1px solid transparent;color:var(--text2)}
+.nav-item.active{color:var(--text);background:rgba(255,255,255,.07);border-color:var(--glass-border);box-shadow:var(--glass-highlight)}
+.note-card,.account-card,.modal-box,.chat-bar,.notes-countdown-banner,.msg-action-menu,.note-options-menu,.emoji-picker-wrap,.reply-banner{
+  background:var(--glass)!important;border:1px solid var(--glass-border)!important;border-radius:24px!important;
+  backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--glass-highlight)!important}
+.bubble{border-radius:22px;box-shadow:inset 0 1px 1px rgba(255,255,255,.3);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.field,.chat-field,.pin-input,.edit-title-wrap,.edit-body-wrap,.btn-act,.tb-btn{border-radius:999px}
+.field-ta,.edit-body-wrap{border-radius:20px}
+.fab-btn,.btn-send,.btn-act,.btn-upload-go,.pin-submit{background:var(--accent)!important;color:#06120a!important;box-shadow:inset 0 1px 2px rgba(255,255,255,.6),0 8px 22px var(--accent-glow)!important}
+.btn-send svg{fill:#06120a}
+.login-logo{background:none;-webkit-text-fill-color:var(--accent);color:var(--accent)}
+.login-title,.topbar-title{font-weight:700;letter-spacing:-.035em}
+.countdown-label,.acc-role,.btime{font-family:'Geist Mono',monospace;letter-spacing:.04em}
+
+/* Motion: ease-out, stagger 50ms, press 0.96 + spring, 200-300ms */
+button,.note-card,.g-item{transition:scale .25s var(--spring),background-color .2s var(--ease),color .2s var(--ease)!important}
+button:active,.note-card:active,.g-item:active{scale:.96;transition-duration:.1s!important}
+.account-card,.note-card,.g-item,.nav-item{animation:rise .26s var(--ease) backwards}
+:is(.account-card,.note-card,.g-item,.nav-item):nth-child(2){animation-delay:50ms}
+:is(.account-card,.note-card,.g-item,.nav-item):nth-child(3){animation-delay:100ms}
+:is(.account-card,.note-card,.g-item,.nav-item):nth-child(4){animation-delay:150ms}
+:is(.note-card,.g-item):nth-child(n+5){animation-delay:200ms}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+.modal-overlay.show .modal-box{animation:grow .28s var(--ease)}
+@keyframes grow{from{opacity:0;transform:scale(.85)}}
+@media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
