@@ -84,7 +84,7 @@ void main(){
   if (ok) document.body.classList.add('gl'); else cv.remove();
 
   // Elemen kaca; yang menimpa (bar) ditaruh terakhir.
-  const LOW = '.bubble,.note-card,.account-card,.notes-countdown-banner';
+  const LOW = '.account-card'; // yang ikut scroll jangan di sini (bergetar)
   const TOP = '.reply-banner,.chat-bar,.topbar,.bottom-nav';
   const boxes = new Float32Array(N * 4), radii = new Float32Array(N), radiusCache = new WeakMap();
   function collect() {
