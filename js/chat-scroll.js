@@ -5,7 +5,8 @@
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'to-bottom'; btn.setAttribute('aria-label', 'Ke pesan terbaru');
   btn.innerHTML = '<svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg><b hidden></b>';
-  (document.getElementById('tabChat') || document.body).appendChild(btn);
+  const bar = document.querySelector('.chat-bar');
+  (bar || document.body).appendChild(btn); // menempel di atas kolom teks
   const badge = btn.querySelector('b');
 
   let atBottom = true, unread = 0;
@@ -16,7 +17,8 @@
     badge.hidden = !unread;
     badge.textContent = unread > 99 ? '99+' : unread;
     btn.classList.toggle('show', !atBottom);
-    btn.style.bottom = Math.max(0, innerHeight - list.getBoundingClientRect().bottom) + 10 + 'px';
+    const banner = document.getElementById('replyBanner'); // jangan menutupi banner balasan
+    btn.style.marginBottom = (banner ? banner.offsetHeight : 0) + 8 + 'px';
   }
   function check() {
     atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 120;
@@ -42,6 +44,15 @@
 
   list.addEventListener('scroll', check, { passive: true });
   addEventListener('resize', render); // keyboard muncul/tutup: posisi tombol saja
-  btn.addEventListener('pointerdown', e => e.preventDefault()); // keyboard tetap terbuka
-  btn.addEventListener('click', () => { atBottom = true; unread = 0; render(); original(list, true); });
+  // Bereaksi saat disentuh (bukan menunggu click), sekalian menghentikan scroll yang masih meluncur.
+  function go() {
+    atBottom = true; unread = 0; render();
+    list.style.overflowY = 'hidden';
+    list.scrollTop = list.scrollHeight;
+    requestAnimationFrame(() => { list.style.overflowY = ''; list.scrollTop = list.scrollHeight; });
+  }
+  btn.addEventListener('pointerdown', e => { e.preventDefault(); go(); }); // keyboard tetap terbuka
+  btn.addEventListener('click', e => { e.preventDefault(); if (!e.detail) go(); });
+  const banner = document.getElementById('replyBanner');
+  if (banner) new MutationObserver(render).observe(banner, { attributes: true });
 })();

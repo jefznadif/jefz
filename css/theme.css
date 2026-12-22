@@ -136,3 +136,5 @@ svg.ic{width:20px;height:20px;flex:none;fill:none!important;stroke:currentColor!
 .to-bottom.show{opacity:1;pointer-events:auto;translate:0 0}
 .to-bottom b{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#ff453a;color:#fff;font-size:11px;line-height:20px}
 .to-bottom b[hidden]{display:none}
+.to-bottom{position:absolute;bottom:100%;left:10px;touch-action:none}
+.chat-bar{overflow:visible}
