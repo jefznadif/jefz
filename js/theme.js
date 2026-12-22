@@ -89,7 +89,7 @@ void main(){
   if (ok) document.body.classList.add('gl'); else cv.remove();
 
   // Elemen kaca; yang menimpa (bar) ditaruh terakhir.
-  const LOW = '.account-card'; // yang ikut scroll jangan di sini (bergetar)
+  const LOW = '.account-card,.notes-countdown-banner'; // yang ikut scroll jangan di sini (bergetar)
   const TOP = '.reply-banner,.chat-bar,.topbar,.bottom-nav';
   const boxes = new Float32Array(N * 4), radii = new Float32Array(N), radiusCache = new WeakMap();
   function collect() {
@@ -110,11 +110,11 @@ void main(){
   function frame(now) {
     requestAnimationFrame(frame);
     const h = hue(now);
-    if (now - lastCss > 1500) { lastCss = now; document.querySelectorAll('.topbar,.chat-bar,.bottom-nav,.notes-fab-wrap,.gallery-fab-wrap,.login-wrap').forEach(el => el.style.setProperty('--h', h.toFixed(0))); }
+    if (now - lastCss > 1500) { lastCss = now; document.querySelectorAll('.topbar,.chat-bar,.bottom-nav,.notes-fab-wrap,.gallery-fab-wrap,.login-wrap,.modal-overlay,.notes-countdown-banner').forEach(el => el.style.setProperty('--h', h.toFixed(0))); }
     if (!ok) return;
     const count = collect();
     const key = count + ':' + boxes.subarray(0, count * 4).join();
-    if (key === lastKey && now - lastDraw < (still ? 1000 : 0)) return; // setiap frame agar mulus
+    if (key === lastKey && now - lastDraw < (still ? 1000 : document.querySelector('.modal-overlay.show') ? 66 : 0)) return; // setiap frame agar mulus
     lastKey = key; lastDraw = now;
     const w = Math.ceil(innerWidth / SCALE), ht = Math.ceil(innerHeight / SCALE);
     if (cv.width !== w || cv.height !== ht) { cv.width = w; cv.height = ht; gl.viewport(0, 0, w, ht); }
