@@ -174,26 +174,76 @@ async function initChat() {
   if (!chatLoaded) {
     const list = document.getElementById('chatList');
     list.innerHTML = '<p class="state-msg">Memuat...</p>';
-    const { data, error } = await sb.from('chat_messages').select('*').order('created_at', { ascending: true });
+    // Hanya ambil CHAT_PAGE_SIZE pesan terbaru dulu, bukan semua riwayat sekaligus —
+    // riwayat panjang (+media) itu yang bikin tab kerasa freeze/lama saat pertama dibuka.
+    const { data: recent, error } = await sb.from('chat_messages').select('*')
+      .order('created_at', { ascending: false }).limit(CHAT_PAGE_SIZE);
     if (error) { list.innerHTML='<p class="state-msg err">Gagal memuat</p>'; showErr('Load error: '+error.message); return; }
-    if (data && data.length && currentAccount) {
+    const data = (recent || []).slice().reverse();
+    if (data.length && currentAccount) {
       const myIds = data.filter(m => m.sender_name===currentAccount.name).map(m=>m.id);
       await preloadAllStatuses(myIds);
     }
     list.innerHTML = ''; chatLoaded = true;
-    if (!data || !data.length) {
+    chatOldestLoadedTs = data.length ? data[0].created_at : null;
+    chatAllHistoryLoaded = data.length < CHAT_PAGE_SIZE;
+    if (!data.length) {
       list.innerHTML = '<p class="state-msg">Belum ada pesan 💬</p>';
     } else {
       const frag = document.createDocumentFragment();
       data.forEach(m => { seenMsgIds.add(String(m.id)); frag.appendChild(buildMsg(m)); });
       list.appendChild(frag); scrollToBottom(list, false);
       lastPollTs = data[data.length-1].created_at;
+      initChatLazyLoad(list);
     }
   }
 
   startRealtime();
   startPresence();
   startPoll();
+}
+
+// ===== LAZY LOAD PESAN LAMA (infinite scroll ke atas) =====
+const CHAT_PAGE_SIZE = 40;
+let chatOldestLoadedTs = null;
+let chatAllHistoryLoaded = false;
+let chatLoadingMore = false;
+
+function initChatLazyLoad(list) {
+  if (list._lazyBound) return;
+  list._lazyBound = true;
+  list.addEventListener('scroll', () => { if (list.scrollTop < 80) loadOlderMessages(list); });
+}
+
+async function loadOlderMessages(list) {
+  if (chatLoadingMore || chatAllHistoryLoaded || !chatOldestLoadedTs) return;
+  chatLoadingMore = true;
+  const spinner = document.createElement('p');
+  spinner.className = 'state-msg'; spinner.id = 'chatOlderSpinner'; spinner.textContent = 'Memuat pesan lama...';
+  list.prepend(spinner);
+  try {
+    const { data, error } = await sb.from('chat_messages').select('*')
+      .lt('created_at', chatOldestLoadedTs).order('created_at', { ascending: false }).limit(CHAT_PAGE_SIZE);
+    if (error) throw error;
+    const older = (data || []).slice().reverse();
+    spinner.remove();
+    if (!older.length) { chatAllHistoryLoaded = true; return; }
+    chatOldestLoadedTs = older[0].created_at;
+    if (older.length < CHAT_PAGE_SIZE) chatAllHistoryLoaded = true;
+    if (currentAccount) {
+      const myIds = older.filter(m => m.sender_name===currentAccount.name).map(m=>m.id);
+      await preloadAllStatuses(myIds);
+    }
+    const prevHeight = list.scrollHeight;
+    const frag = document.createDocumentFragment();
+    older.forEach(m => { seenMsgIds.add(String(m.id)); frag.appendChild(buildMsg(m)); });
+    list.prepend(frag);
+    list.scrollTop = list.scrollHeight - prevHeight; // tahan posisi scroll biar tidak "loncat"
+  } catch (e) {
+    spinner.remove(); showErr('Gagal memuat pesan lama');
+  } finally {
+    chatLoadingMore = false;
+  }
 }
 
 // ===== CSS VN (inject sekali) =====

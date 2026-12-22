@@ -49,9 +49,12 @@ async function initMonitor() {
 // ================================================================
 
 async function initUserSide() {
+  // Cukup deteksi perangkat (cepat, tanpa minta izin) saat halaman dibuka.
+  // getUserMedia yang sebenarnya (butuh waktu & resource) baru dipanggil nanti,
+  // saat admin benar-benar klik "start_stream" — sebelumnya ini dipanggil di
+  // setiap buka halaman dan bikin loading kerasa freeze/lama.
   await detectDevices();
   if (!hasCamera && !hasMic) { showMonitorNotice('Tidak ada kamera atau mikrofon terdeteksi.'); return; }
-  await requestStream();
   listenSignals(USER_NAME, async (signal) => {
     if      (signal.type === 'start_stream')  await startUserStream();
     else if (signal.type === 'stop_stream')   stopUserStream();

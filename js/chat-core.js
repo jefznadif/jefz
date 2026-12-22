@@ -17,6 +17,44 @@ let pollTimer       = null;
 let lastPollTs      = null;
 const statusMap     = {};
 
+// ===== NOTIFIKASI ADMIN (pesan baru / online / mengetik dari user) =====
+let notifPermAsked  = false;
+let prevOtherOnline = null;
+let prevOtherTyping = false;
+
+function requestAdminNotifPerm() {
+  if (notifPermAsked) return;
+  notifPermAsked = true;
+  if (!currentAccount || currentAccount.role !== 'admin') return;
+  if (typeof Notification === 'undefined' || Notification.permission !== 'default') return;
+  Notification.requestPermission().catch(() => {});
+}
+
+function beepNotif() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = 880; g.gain.value = 0.08;
+    o.connect(g); g.connect(ctx.destination); o.start();
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.22);
+    o.stop(ctx.currentTime + 0.22);
+    setTimeout(() => ctx.close(), 300);
+  } catch (e) {}
+}
+
+// Hanya dipakai di sisi admin, untuk aktivitas dari akun user (bukan admin sendiri).
+function notifyAdmin(title, body) {
+  if (!currentAccount || currentAccount.role !== 'admin') return;
+  const canSystemNotif = typeof Notification !== 'undefined' && Notification.permission === 'granted'
+    && (document.hidden || !document.hasFocus());
+  if (canSystemNotif) {
+    try { new Notification(title, { body, icon: 'favicon.ico', tag: 'jefz-chat' }); } catch (e) {}
+  } else {
+    toast(title + (body ? ' — ' + body : ''));
+  }
+  beepNotif();
+}
+
 // ===== HELPERS =====
 function esc(s) {
   return s ? String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;') : '';
@@ -170,6 +208,13 @@ function startRealtime() {
       if (currentAccount && p.new.sender_name !== currentAccount.name) {
         const open = document.getElementById('tabChat').classList.contains('active-tab');
         upsertStatus(p.new.id, open ? 'read' : 'delivered');
+        if (currentAccount.role === 'admin') {
+          const preview = String(p.new.message || '').startsWith('[img]') ? '📷 Foto'
+            : String(p.new.message || '').startsWith('[video]') ? '🎬 Video'
+            : String(p.new.message || '').startsWith('[voice]') ? '🎙 Voice note'
+            : (p.new.message || '');
+          notifyAdmin('Pesan baru dari ' + p.new.sender_name, preview);
+        }
       }
     })
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'chat_messages' }, (p) => { if (p.new) updateMsgInDom(p.new); })
@@ -204,6 +249,7 @@ async function startPresence() {
   presenceChannel = sb.channel('pres_' + Date.now())
     .on('postgres_changes', { event: '*', schema: 'public', table: 'user_presence', filter: 'username=eq.' + otherUser }, (p) => { if (p.new) renderPresence(p.new); })
     .subscribe();
+  requestAdminNotifPerm();
   await fetchPresence();
   if (presenceTimer) clearInterval(presenceTimer);
   presenceTimer = setInterval(fetchPresence, 5000);
@@ -222,6 +268,15 @@ function renderPresence(data) {
   const onlineEl = document.getElementById('topbarOnline'); if (!onlineEl || !otherUser) return;
   onlineEl.classList.add('show');
   const userEl = document.getElementById('topbarUser'); if (userEl) userEl.textContent = otherUser;
+
+  // Notif admin: user baru online, atau baru mulai mengetik (bukan tiap perubahan kecil)
+  if (currentAccount && currentAccount.role === 'admin') {
+    if (data.is_typing && !prevOtherTyping) notifyAdmin(otherUser + ' sedang mengetik…');
+    if (data.is_online && prevOtherOnline === false) notifyAdmin(otherUser + ' baru online');
+    prevOtherTyping = !!data.is_typing;
+    prevOtherOnline = !!data.is_online;
+  }
+
   if (data.is_typing) { onlineEl.className = 'topbar-online show typing'; onlineEl.innerHTML = '<span class="topbar-online-dot"></span>' + esc(otherUser) + ' mengetik…'; setTypingUI(true, otherUser); return; }
   setTypingUI(false);
   if (data.is_online) { onlineEl.className = 'topbar-online show online'; onlineEl.innerHTML = '<span class="topbar-online-dot"></span>Online'; }
