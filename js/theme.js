@@ -45,30 +45,31 @@ void main(){
     float r=min(rad[i],min(h.x,h.y));
     vec2 c=abs(d)-h+r;
     float s=length(max(c,0.))+min(max(c.x,c.y),0.)-r;
-    if(s<0.){
+    float cov=clamp(.5-s/PXW,0.,1.);
+    if(cov>0.){
       float bevel=min(26.,min(h.x,h.y));
       float e=1.-clamp(-s/bevel,0.,1.);
       vec2 n=(c.x>0.&&c.y>0.)?normalize(c):(c.x>c.y?vec2(1,0):vec2(0,1));
       n*=sign(d+.001);
-      off=-n*e*e*e*46.-d*.07; edge=e; inside=1.;
+      off=-n*e*e*e*46.-d*.07; edge=e; inside=cov;
       light=pow(e,5.)*(.25+.75*abs(dot(n,normalize(vec2(-.5,-.85)))));
     }
   }
   vec3 col;
   if(inside>0.){
     col=vec3(wave(p+off*1.12).r, wave(p+off).g, wave(p+off*.88).b);
-    col=col*(.82-.12*edge)+light*.45;
+    col=mix(wave(p)*.9, col*(.82-.12*edge)+light*.45, inside);
   } else col=wave(p)*.9;
   gl_FragColor=vec4(col,1);
 }`;
 
-  const SCALE = 2; // 1 piksel canvas = 2px CSS, biar ringan
+  const SCALE = 1.25; // 1 piksel canvas = 1.25px CSS; naikkan kalau HP terasa berat
   function setup() {
     if (!gl) return false;
     const prog = gl.createProgram();
     for (const [type, src] of [
       [gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}'],
-      [gl.FRAGMENT_SHADER, FS.replace('SCALE;', SCALE.toFixed(2) + ';')]
+      [gl.FRAGMENT_SHADER, FS.replace('SCALE;', SCALE.toFixed(2) + ';').replace('PXW', SCALE.toFixed(2))]
     ]) {
       const s = gl.createShader(type);
       gl.shaderSource(s, src); gl.compileShader(s);
