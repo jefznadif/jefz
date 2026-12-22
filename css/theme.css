@@ -71,3 +71,7 @@ body.gl .mine .bubble{background:rgba(255,255,255,.16)!important}
 /* Hanya elemen ini yang ikut berganti warna */
 .topbar,.chat-bar,.bottom-nav,.notes-fab-wrap,.gallery-fab-wrap,.login-wrap{
   --accent:hsl(var(--h) 85% 58%);--accent-glow:hsl(var(--h) 85% 55%/.35)}
+/* Kanvas refraksi di dalam bubble */
+body.gl .bubble{isolation:isolate}
+.bubble>canvas.glass{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+body.gl .bubble{text-shadow:0 1px 3px rgba(0,0,0,.6)}

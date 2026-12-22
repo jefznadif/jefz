@@ -105,6 +105,41 @@ void main(){
     return all.length;
   }
 
+  // Refraksi bubble: dirender di posisi layarnya, lalu disalin ke kanvas milik bubble,
+  // jadi bingkai kaca ikut scroll bersama teks (tidak bergetar).
+  const one = new Float32Array(N * 4), oneRad = new Float32Array(N);
+  function bubbles(w, ht) {
+    const list = [];
+    for (const el of document.querySelectorAll('.bubble')) {
+      const r = el.getBoundingClientRect();
+      if (r.width && r.bottom > 0 && r.top < innerHeight) list.push([el, r]);
+    }
+    gl.enable(gl.SCISSOR_TEST);
+    gl.uniform1i(U('count'), 1);
+    const jobs = list.map(([el, r]) => {
+      const x = Math.max(0, Math.floor(r.left / SCALE)), y = Math.max(0, Math.floor(r.top / SCALE));
+      const x2 = Math.min(w, Math.ceil(r.right / SCALE)), y2 = Math.min(ht, Math.ceil(r.bottom / SCALE));
+      if (!radiusCache.has(el)) radiusCache.set(el, parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0);
+      one.set([r.left, r.top, r.width, r.height]); oneRad[0] = radiusCache.get(el);
+      gl.uniform4fv(U('box'), one); gl.uniform1fv(U('rad'), oneRad);
+      gl.scissor(x, ht - y2, Math.max(0, x2 - x), Math.max(0, y2 - y));
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      return { el, r, x, y, sw: x2 - x, sh: y2 - y };
+    });
+    gl.disable(gl.SCISSOR_TEST);
+    for (const { el, r, x, y, sw, sh } of jobs) {
+      if (sw <= 0 || sh <= 0) continue;
+      let c = el.querySelector(':scope > canvas.glass');
+      if (!c) { c = document.createElement('canvas'); c.className = 'glass'; el.prepend(c); }
+      const cw = Math.ceil(r.width / SCALE), ch = Math.ceil(r.height / SCALE);
+      if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+      const g = c.getContext('2d');
+      g.drawImage(cv, x, y, sw, sh, x - r.left / SCALE, y - r.top / SCALE, sw, sh);
+      g.fillStyle = el.closest('.mine') ? 'rgba(255,255,255,.10)' : 'rgba(0,0,0,.34)';
+      g.fillRect(0, 0, cw, ch);
+    }
+  }
+
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let lastDraw = 0, lastKey = '';
   function frame(now) {
@@ -121,6 +156,7 @@ void main(){
     gl.uniform2f(U('res'), innerWidth, ht * SCALE);
     gl.uniform1f(U('time'), still ? 0 : now / 1000);
     gl.uniform1f(U('hue'), h);
+    bubbles(w, ht);
     gl.uniform1i(U('count'), count);
     gl.uniform4fv(U('box'), boxes);
     gl.uniform1fv(U('rad'), radii);
