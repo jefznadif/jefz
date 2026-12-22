@@ -34,6 +34,7 @@ function buildMsg(m) {
   const row = document.createElement('div');
   row.className = 'msg-row ' + (isMe ? 'mine' : 'theirs');
   if (m.id) row.dataset.msgId = String(m.id);
+  row.dataset.ts = m.created_at || new Date().toISOString();
 
   const sw    = document.createElement('div'); sw.className    = 'msg-swipe-wrap';
   const block = document.createElement('div'); block.className = 'msg-block';
@@ -61,6 +62,7 @@ function buildMsg(m) {
     if (rp.startsWith('[voice]')) rp = '🎙 Voice Note';
     const rpEl = document.createElement('div');
     rpEl.className = 'reply-preview'; rpEl.style.borderLeft = '3px solid ' + rc;
+    if (m.reply_to_id) rpEl.dataset.replyId = String(m.reply_to_id);
     rpEl.innerHTML = '<span class="reply-prev-name" style="color:'+rc+'">'+esc(m.reply_to_name)+'</span><span class="reply-prev-text">'+esc(rp)+'</span>';
     bubble.appendChild(rpEl);
   }
