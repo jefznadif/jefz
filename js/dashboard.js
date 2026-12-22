@@ -14,26 +14,28 @@ let _confirmResolve = null;
 
 // ========== SESSION CHECK ==========
 function checkSession() {
-  const auth         = sessionStorage.getItem('auth');
-  const accName      = sessionStorage.getItem('accName');
-  const sessionToken = sessionStorage.getItem('sessionToken');
-  const authTime     = sessionStorage.getItem('authTime');
+  const auth         = authGet('auth');
+  const accName      = authGet('accName');
+  const sessionToken = authGet('sessionToken');
+  const authTime     = authGet('authTime');
+  const accRole      = authGet('accRole') || 'user';
 
   if (!auth || !accName || !sessionToken || !authTime) {
     window.location.href = 'index.html';
     return;
   }
-  if (Date.now() - parseInt(authTime) > 86400000) {
-    sessionStorage.clear();
+  // Admin dikecualikan dari batas 24 jam ini supaya tidak ke-logout sendiri.
+  if (accRole !== 'admin' && Date.now() - parseInt(authTime) > 86400000) {
+    authClearAll();
     window.location.href = 'index.html';
     return;
   }
 
   currentAccount = {
     name:        accName,
-    role:        sessionStorage.getItem('accRole')        || 'user',
-    color:       sessionStorage.getItem('accColor')       || '#3d5afe',
-    displayName: sessionStorage.getItem('accDisplayName') || accName
+    role:        accRole,
+    color:       authGet('accColor')        || '#3d5afe',
+    displayName: authGet('accDisplayName')  || accName
   };
 
   showDash();
@@ -160,7 +162,7 @@ function showDash() {
 
   applyTheme();
 
-  const lastTab = sessionStorage.getItem('activeTab') || 'Chat';
+  const lastTab = authGet('activeTab') || 'Chat';
   activateTab(lastTab);
 
   initNavbarSwipe();
@@ -175,7 +177,7 @@ async function doLogout() {
   const ok = await showConfirm('Yakin mau logout?', { icon:'👋', title:'Logout', okText:'Logout', cancelText:'Batal' });
   if (!ok) return;
   stopCountdown();
-  sessionStorage.clear();
+  authClearAll();
   window.location.href = 'index.html';
 }
 
@@ -196,17 +198,17 @@ function initNavbarSwipe() {
     if (Math.abs(dx)<60||dy>50) return;
     if (document.querySelector('.modal-overlay.show')) return;
     if (document.getElementById('lightbox').classList.contains('show')) return;
-    const curTab = sessionStorage.getItem('activeTab')||'Chat', idx = TAB_ORDER.indexOf(curTab);
+    const curTab = authGet('activeTab')||'Chat', idx = TAB_ORDER.indexOf(curTab);
     if (idx === -1) return;
     let next = idx;
     if (dx < 0) next = Math.min(idx+1, TAB_ORDER.length-1); else next = Math.max(idx-1, 0);
-    if (next !== idx) { const newTab = TAB_ORDER[next]; sessionStorage.setItem('activeTab', newTab); activateTab(newTab); }
+    if (next !== idx) { const newTab = TAB_ORDER[next]; authSet('activeTab', newTab, currentAccount && currentAccount.role === 'admin'); activateTab(newTab); }
   });
 }
 
 // ========== TABS ==========
 function goTab(name, title, btn) {
-  sessionStorage.setItem('activeTab', name);
+  authSet('activeTab', name, currentAccount && currentAccount.role === 'admin');
   activateTab(name);
 }
 function activateTab(name) {

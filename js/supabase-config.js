@@ -30,3 +30,26 @@ function getUserId() {
 }
 
 const USER_ID = getUserId();
+
+// ===== SESSION STORAGE HELPER =====
+// Admin (Jef'z) disimpan di localStorage supaya sesinya tidak hilang walau
+// browser ditutup (notif tetap bisa masuk selama browser masih berjalan).
+// Akun lain tetap pakai sessionStorage seperti semula.
+const AUTH_KEYS = ['auth','authTime','accName','accRole','accColor','accDisplayName','sessionToken','activeTab'];
+
+function authPersist() {
+  // true kalau akun yang sedang login (atau baru saja login) adalah admin
+  return (localStorage.getItem('accRole') || sessionStorage.getItem('accRole')) === 'admin';
+}
+function authSet(key, value, persist) {
+  const store = persist ? localStorage : sessionStorage;
+  (persist ? sessionStorage : localStorage).removeItem(key); // jaga agar tak nyangkut di storage satunya
+  store.setItem(key, value);
+}
+function authGet(key) {
+  const v = localStorage.getItem(key);
+  return v !== null ? v : sessionStorage.getItem(key);
+}
+function authClearAll() {
+  AUTH_KEYS.forEach(k => { localStorage.removeItem(k); sessionStorage.removeItem(k); });
+}

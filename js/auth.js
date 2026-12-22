@@ -143,14 +143,15 @@ async function doLogin() {
         displayName: accountData ? accountData.display_name : pendingAccount.name
       };
 
-      sessionStorage.setItem('auth',         '1');
-      sessionStorage.setItem('authTime',     Date.now().toString());
-      sessionStorage.setItem('accName',      currentAccount.name);
-      sessionStorage.setItem('accRole',      currentAccount.role);
-      sessionStorage.setItem('accColor',     currentAccount.color);
-      sessionStorage.setItem('accDisplayName', currentAccount.displayName);
-      sessionStorage.setItem('sessionToken', tokenData);
-      sessionStorage.setItem('activeTab',    'Chat');
+      const persist = currentAccount.role === 'admin'; // admin -> localStorage, tahan tutup browser
+      authSet('auth',          '1',                        persist);
+      authSet('authTime',      Date.now().toString(),      persist);
+      authSet('accName',       currentAccount.name,        persist);
+      authSet('accRole',       currentAccount.role,         persist);
+      authSet('accColor',      currentAccount.color,        persist);
+      authSet('accDisplayName',currentAccount.displayName,  persist);
+      authSet('sessionToken',  tokenData,                  persist);
+      authSet('activeTab',     'Chat',                      persist);
 
       document.getElementById('pinInput').value = '';
       window.location.href = 'dashboard.html';
@@ -171,13 +172,15 @@ async function doLogin() {
 
 // ========== CHECK EXISTING SESSION ==========
 async function checkSession() {
-  const auth         = sessionStorage.getItem('auth');
-  const accName      = sessionStorage.getItem('accName');
-  const sessionToken = sessionStorage.getItem('sessionToken');
-  const authTime     = sessionStorage.getItem('authTime');
+  const auth         = authGet('auth');
+  const accName      = authGet('accName');
+  const accRole      = authGet('accRole');
+  const sessionToken = authGet('sessionToken');
+  const authTime     = authGet('authTime');
 
   if (!auth || !accName || !sessionToken || !authTime) return;
-  if (Date.now() - parseInt(authTime) > 86400000) { sessionStorage.clear(); return; }
+  // Admin tidak kena batas 24 jam ini (lihat permintaan: jangan auto-logout).
+  if (accRole !== 'admin' && Date.now() - parseInt(authTime) > 86400000) { authClearAll(); return; }
 
   try {
     const { data, error } = await sb
@@ -188,8 +191,8 @@ async function checkSession() {
       .maybeSingle();
 
     if (data && !error) window.location.href = 'dashboard.html';
-    else sessionStorage.clear();
-  } catch { sessionStorage.clear(); }
+    else authClearAll();
+  } catch { authClearAll(); }
 }
 
 // ========== INIT ==========
