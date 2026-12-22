@@ -13,6 +13,7 @@
     return (((from + (to - from) * t * t * (3 - 2 * t)) % 360) + 360) % 360;
   }
 
+  root.style.setProperty('--h', from.toFixed(0)); // sekali saja
   const cv = document.createElement('canvas');
   cv.id = 'liquid';
   const bg = document.getElementById('globalBg');
@@ -109,7 +110,7 @@ void main(){
   function frame(now) {
     requestAnimationFrame(frame);
     const h = hue(now);
-    if (now - lastCss > 1500) { lastCss = now; root.style.setProperty('--h', h.toFixed(0)); }
+    if (now - lastCss > 1500) { lastCss = now; document.querySelectorAll('.topbar,.chat-bar,.bottom-nav,.notes-fab-wrap,.gallery-fab-wrap,.login-wrap').forEach(el => el.style.setProperty('--h', h.toFixed(0))); }
     if (!ok) return;
     const count = collect();
     const key = count + ':' + boxes.subarray(0, count * 4).join();

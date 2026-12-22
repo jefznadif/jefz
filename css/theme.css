@@ -63,10 +63,11 @@ body.gl :is(.topbar,.bottom-nav,.chat-bar,.bubble,.note-card,.account-card,.note
   background:transparent!important;border-color:rgba(255,255,255,.16)!important;
   box-shadow:inset 0 1px 1px rgba(255,255,255,.35)!important;text-shadow:0 1px 3px rgba(0,0,0,.6)}
 
-/* Elemen yang ikut scroll: kaca CSS (menempel ke teks, tidak bergetar) */
-body.gl :is(.bubble,.note-card){
-  will-change:auto;border:1px solid rgba(255,255,255,.18)!important;
-  box-shadow:inset 0 1px 1px rgba(255,255,255,.45),inset 0 -2px 3px rgba(255,255,255,.14),
-    inset 9px 0 14px -10px hsl(var(--h) 90% 75%/.7),inset -9px 0 14px -10px rgba(0,0,0,.85),0 6px 14px rgba(0,0,0,.28)!important}
-body.gl .theirs .bubble,body.gl .note-card{background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(0,0,0,.38) 35%,rgba(0,0,0,.3))!important}
-body.gl .mine .bubble{background:linear-gradient(160deg,hsl(var(--h) 90% 75%/.35),hsl(var(--h) 75% 30%/.5) 35%,hsl(var(--h) 80% 35%/.45))!important}
+/* Elemen yang ikut scroll: kaca CSS netral, TANPA var(--h) supaya tidak digambar ulang saat warna berganti */
+body.gl :is(.bubble,.note-card){will-change:auto;text-shadow:none;border:1px solid rgba(255,255,255,.18)!important;
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.4)!important}
+body.gl .theirs .bubble,body.gl .note-card{background:rgba(0,0,0,.42)!important}
+body.gl .mine .bubble{background:rgba(255,255,255,.16)!important}
+/* Hanya elemen ini yang ikut berganti warna */
+.topbar,.chat-bar,.bottom-nav,.notes-fab-wrap,.gallery-fab-wrap,.login-wrap{
+  --accent:hsl(var(--h) 85% 58%);--accent-glow:hsl(var(--h) 85% 55%/.35)}
