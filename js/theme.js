@@ -38,11 +38,12 @@ vec3 wave(vec2 p){
 }
 void main(){
   vec2 p=gl_FragCoord.xy*SCALE; p.y=res.y-p.y;
-  vec2 off=vec2(0); float inside=0., edge=0., light=0.;
+  vec2 off=vec2(0); float inside=0., edge=0., light=0.; vec2 lens=vec2(0); float ring=0.;
   for(int i=0;i<${N};i++){
     if(i>=count) break;
     vec2 h=box[i].zw*.5, d=p-box[i].xy-h;
-    float r=min(rad[i],min(h.x,h.y));
+    float big=step(rad[i],-.5);   // radius negatif = kaca tebal (countdown)
+    float r=min(abs(rad[i]),min(h.x,h.y));
     vec2 c=abs(d)-h+r;
     float s=length(max(c,0.))+min(max(c.x,c.y),0.)-r;
     float cov=clamp(.5-s/PXW,0.,1.);
@@ -53,12 +54,25 @@ void main(){
       n*=sign(d+.001);
       off=-n*e*e*e*46.-d*.07; edge=e; inside=cov;
       light=pow(e,5.)*(.25+.75*abs(dot(n,normalize(vec2(-.5,-.85)))));
+      if(big>.5){
+        // bengkokan lebar sampai ke tengah kartu, seperti lensa cair
+        float w=1.-clamp(-s/min(h.x,h.y),0.,1.);
+        vec2 q=d/h; vec2 m=q*q*q*q*q; m/=max(length(m),.001);   // arah tepi yang halus
+        lens=d*1.3;   // garis warna lebih rapat di dalam kaca, lengkungannya jadi kelihatan
+        vec2 swirl=vec2(sin(d.y/48.+time*.8), sin(d.x/70.-time*.6));
+        off=-m*w*w*120.-d*.2+swirl*(30.+18.*w);
+        light=pow(e,5.)*(.25+.75*abs(dot(m,normalize(vec2(-.5,-.85)))));
+        // cincin warna yang meliuk mengikuti bentuk kartu
+        ring=pow(.5+.5*sin(w*15.+sin(d.x/48.+time*.7)*2.2+sin(d.y/27.-time*.5)*1.4),3.)*(.2+.8*w);
+      }
     }
   }
   vec3 col;
   if(inside>0.){
-    col=vec3(wave(p+off*1.12).r, wave(p+off).g, wave(p+off*.88).b);
-    col=mix(wave(p)*.9, col*(.82-.12*edge)+light*.45, inside);
+    vec2 s=p+lens;
+    col=vec3(wave(s+off*1.14).r, wave(s+off).g, wave(s+off*.86).b);
+    if(lens!=vec2(0)) col=col*1.1+pal(.85,.16)+ring*pal(.75,.45);
+    col=mix(wave(p)*.9, col*(.9-.12*edge)+light*.45, inside);
   } else col=wave(p)*.9;
   gl_FragColor=vec4(col,1);
 }`;
@@ -101,7 +115,7 @@ void main(){
     all.forEach(([el, r], i) => {
       if (!radiusCache.has(el)) radiusCache.set(el, parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0);
       boxes.set([r.left, r.top, r.width, r.height], i * 4);
-      radii[i] = radiusCache.get(el);
+      radii[i] = el.matches('.notes-countdown-banner') ? -radiusCache.get(el) : radiusCache.get(el);
     });
     return all.length;
   }
