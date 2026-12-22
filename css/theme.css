@@ -107,3 +107,19 @@ svg.ic{width:20px;height:20px;flex:none;fill:none!important;stroke:currentColor!
 .g-del svg.ic{width:14px;height:14px}
 .confirm-icon{display:flex;justify-content:center}
 .confirm-icon svg.ic{width:56px;height:56px;padding:14px;border-radius:50%;color:var(--accent);border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08)}
+
+/* Mic & kirim: ikon garis gelap di atas accent (sebelumnya mic ikut terisi hitam) */
+.btn-send svg{width:21px;height:21px}
+#btnMicMain svg{fill:none!important;stroke:#06120a!important;stroke-width:1.8}
+#btnMicMain svg *{stroke:#06120a}
+#btnSendMain svg path,.vn-send-locked-btn svg path{fill:#06120a}
+.vn-send-locked-btn,.vn-play-btn{background:var(--accent)!important;color:#06120a!important}
+.vn-del-btn{border:1px solid rgba(255,90,80,.4)}
+/* Upload (chat & gallery) */
+.chat-upload-btn svg,.fab-upload-label svg{stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.chat-upload-btn{color:var(--text)}
+.fab-upload-label svg{width:24px;height:24px}
+/* Nama: mahkota/orang sebagai ikon kecil, avatar bulat kaca */
+:is(.topbar-user,.msg-sender,.countdown-label,.reply-prev-text,#replyBannerText) svg.ic{width:13px;height:13px;display:inline-block;vertical-align:-2px;margin:0 3px}
+.topbar-avatar,.acc-avatar{border-radius:50%!important;box-shadow:inset 0 2px 3px rgba(255,255,255,.55),inset 0 -3px 5px rgba(0,0,0,.3)}
+.topbar-avatar{width:38px;height:38px}

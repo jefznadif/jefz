@@ -38,7 +38,7 @@ function initSendMicBtn() {
   if (oldSend) oldSend.remove();
 
   const btnWrap = document.createElement('div');
-  btnWrap.style.cssText = 'position:relative;width:36px;height:36px;flex-shrink:0;';
+  btnWrap.style.cssText = 'position:relative;width:40px;height:40px;flex-shrink:0;';
 
   // Tombol SEND
   const sendBtn = document.createElement('button');
