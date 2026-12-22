@@ -45,14 +45,9 @@ function beepNotif() {
 // Hanya dipakai di sisi admin, untuk aktivitas dari akun user (bukan admin sendiri).
 function notifyAdmin(title, body) {
   if (!currentAccount || currentAccount.role !== 'admin') return;
-  const canSystemNotif = typeof Notification !== 'undefined' && Notification.permission === 'granted'
-    && (document.hidden || !document.hasFocus());
-  if (canSystemNotif) {
-    try { new Notification(title, { body, icon: 'favicon.ico', tag: 'jefz-chat' }); } catch (e) {}
-  } else {
-    toast(title + (body ? ' — ' + body : ''));
-  }
-  beepNotif();
+  if (document.visibilityState === 'visible') { toast(title + (body ? ' — ' + body : '')); beepNotif(); }
+  // Saat di latar belakang: push dari server yang menampilkan. Lokal hanya cadangan.
+  else if (!pushActive && 'Notification' in window && Notification.permission === 'granted') showLocalNotif(title, body);
 }
 
 // ===== HELPERS =====

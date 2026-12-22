@@ -170,6 +170,7 @@ function showDash() {
 
   // Kirim status online SEKARANG, jangan menunggu tab Chat dibuka atau di-refresh.
   if (typeof startPresence === 'function') startPresence();
+  if (typeof initAdminPush === 'function') initAdminPush();
 
   const lastTab = authGet('activeTab') || 'Chat';
   activateTab(lastTab);
@@ -186,6 +187,7 @@ async function doLogout() {
   const ok = await showConfirm('Yakin mau logout?', { icon:'👋', title:'Logout', okText:'Logout', cancelText:'Batal' });
   if (!ok) return;
   if (typeof stopPresence === 'function') await stopPresence();
+  if (typeof disablePush === 'function') await disablePush();
   stopCountdown();
   authClearAll();
   window.location.href = 'index.html';

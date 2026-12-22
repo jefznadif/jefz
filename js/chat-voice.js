@@ -233,6 +233,7 @@ async function uploadVoiceNote(blob, duration) {
 
   if (error) { showErr('Gagal kirim voice note'); return; }
   if (data) {
+    pushAdmin('chat', data.id);
     const id = String(data.id);
     if (!seenMsgIds.has(id)) {
       seenMsgIds.add(id); statusMap[id] = 'sent'; lastPollTs = data.created_at;

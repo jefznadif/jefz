@@ -1,0 +1,1 @@
+const VAPID_PUBLIC_KEY = 'BNrKKhQ0XJxKVyygE1Bzj_ockJK9iCIBZX6nnqTE7WbY3_tGrNyUo8oyFrw1IVdXSPTrnv77Py-ogZNtwzWhYe8';

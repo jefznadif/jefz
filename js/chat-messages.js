@@ -350,6 +350,7 @@ async function sendMsg() {
       seenMsgIds.delete(tempId);delete statusMap[tempId];statusMap[id]='sent';seenMsgIds.add(id);lastPollTs=data.created_at;
       const realEl=buildMsg(data);if(t)t.replaceWith(realEl);else list.appendChild(realEl);
       upsertStatus(data.id,'sent');
+      pushAdmin('chat', data.id);
     }
   } catch(err){showErr('Error: '+err.message);inp.value=msg;}
   sending=false;
@@ -390,7 +391,8 @@ async function startChatFileUpload(){
   if(!ok)return;
   const url=sb.storage.from('gallery').getPublicUrl(name).data.publicUrl;
   const content=(isVid?'[video]':'[img]')+url;
-  const{error}=await sb.from('chat_messages').insert([{message:content,user_id:typeof USER_ID!=='undefined'?USER_ID:'u',sender_name:currentAccount.name,sender_role:currentAccount.role}]);
+  const{data:sent,error}=await sb.from('chat_messages').insert([{message:content,user_id:typeof USER_ID!=='undefined'?USER_ID:'u',sender_name:currentAccount.name,sender_role:currentAccount.role}]).select().single();
+  if(sent)pushAdmin('chat',sent.id);
   if(error)toast('Gagal kirim',false);else toast('Media terkirim ✓');
   document.getElementById('uploadConfirmModal').classList.remove('show');document.getElementById('uploadGoBtn').onclick=startGalleryUpload;pendingChatFile=null;
 }

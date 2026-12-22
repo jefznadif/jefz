@@ -105,6 +105,11 @@ async function doLogin() {
   if (!pin)           { errEl.textContent = 'Masukkan PIN terlebih dahulu'; return; }
   if (!pendingAccount) return;
 
+  // Izin notifikasi harus diminta langsung dari ketukan pengguna
+  if (pendingAccount.role === 'admin' && 'Notification' in window && Notification.permission === 'default') {
+    try { await Notification.requestPermission(); } catch (e) {}
+  }
+
   // Tampilkan indikator checking
   const submitBtn = document.querySelector('.pin-submit');
   const originalContent = submitBtn ? submitBtn.innerHTML : '';

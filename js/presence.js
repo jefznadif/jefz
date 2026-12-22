@@ -54,7 +54,7 @@ async function startPresence() {
     });
 
   requestAdminNotifPerm();
-  if (isVisible()) saveLastSeen(true);
+  if (isVisible()) { saveLastSeen(true); pushAdmin('online'); }
   presenceTimers.forEach(clearInterval);
   presenceTimers = [
     setInterval(() => { if (isVisible()) sendState(); }, PING_MS),
@@ -144,7 +144,7 @@ function onChatInput() {
   if (!inp.value.trim()) { stopTyping(); return; }
   const now = Date.now();
   if (!selfTyping || now - typingSentAt >= TYPING_RESEND_MS) {
-    selfTyping = true; typingSentAt = now; sendState();
+    selfTyping = true; typingSentAt = now; sendState(); pushAdmin('typing');
   }
   clearTimeout(typingTimer);
   typingTimer = setTimeout(stopTyping, TYPING_IDLE_MS);
@@ -160,7 +160,7 @@ function stopTyping() {
 // ===== SIKLUS HIDUP HALAMAN =====
 document.addEventListener('visibilitychange', () => {
   if (!currentAccount || !presenceChannel) return;
-  if (isVisible()) { sendState({ hello: true }); saveLastSeen(true); fetchPresence(); }
+  if (isVisible()) { sendState({ hello: true }); saveLastSeen(true); pushAdmin('online'); fetchPresence(); }
   else { stopTyping(); sendState({ online: false, typing: false }); saveLastSeen(false); }
 });
 window.addEventListener('pagehide', () => {
