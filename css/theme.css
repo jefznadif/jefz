@@ -128,3 +128,11 @@ svg.ic{width:20px;height:20px;flex:none;fill:none!important;stroke:currentColor!
 .date-sep{align-self:center;flex-shrink:0;width:max-content;margin:12px auto 6px;padding:5px 14px;border-radius:999px;
   font-size:11px;font-weight:600;color:var(--text);background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.18);box-shadow:inset 0 1px 1px rgba(255,255,255,.3)}
 .reply-preview{cursor:pointer}
+
+/* Tombol turun ke pesan terbaru (kiri bawah) */
+.to-bottom{position:fixed;left:14px;z-index:90;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--text);
+  background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.25);box-shadow:inset 0 1px 1px rgba(255,255,255,.4),0 8px 20px rgba(0,0,0,.35);
+  opacity:0;pointer-events:none;translate:0 8px;transition:opacity .2s,translate .25s!important}
+.to-bottom.show{opacity:1;pointer-events:auto;translate:0 0}
+.to-bottom b{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#ff453a;color:#fff;font-size:11px;line-height:20px}
+.to-bottom b[hidden]{display:none}
